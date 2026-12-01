@@ -531,3 +531,6 @@ select.ss-native { display: none !important; }
 .bulk-bar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 14px; border: 1px solid #b9d4ff; border-radius: 12px; background: #f3f8ff; box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
 .bulk-bar[hidden] { display: none; }
 .bulk-bar .input { width: auto; }
+
+/* v1.31 일괄 완료: 협업 요청 표 */
+.collab-table .pick-col { width: 36px; }
