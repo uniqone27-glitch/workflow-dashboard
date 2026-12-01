@@ -1,7 +1,7 @@
-// 목록 일괄 완료 처리: 체크박스로 여러 건 선택 → 완료일 한 번 입력 → 한 번에 완료
+// 목록 일괄 처리: 체크박스로 여러 건 선택 → 상태·완료일·담당자를 한 번에 변경
 // (패키지·촬영·디자인 작업 요청은 디자인팀, 협업 요청은 물류/발주팀)
-import { S, loadTable } from './store.js?v=202612011423';
-import { $, $$, esc, today, toast, errMsg, confirmBox } from './ui.js?v=202612011423';
+import { S, loadTable, profileName } from './store.js?v=202612011436';
+import { $, $$, esc, today, toast, errMsg, confirmBox, options } from './ui.js?v=202612011436';
 
 // 목록 화면마다 선택 상태를 따로 보관 (탭을 옮기면 초기화)
 export function bulkSelection(el, key) {
@@ -15,12 +15,15 @@ export const pickHead = (sel, ids) =>
 export const pickCell = (sel, id, enabled = true) =>
   `<td class="pick-col" data-pick-cell>${enabled ? `<input type="checkbox" data-pick="${esc(id)}" ${sel.has(id) ? 'checked' : ''}>` : ''}</td>`;
 
-export const bulkBar = (notifyTeam) => `<div class="bulk-bar" data-bulk-bar hidden>
+// statuses: 선택 가능한 상태, people: [[id, 이름], ...] 담당자 후보
+export const bulkBar = ({ statuses, people }) => `<div class="bulk-bar" data-bulk-bar hidden>
   <strong data-bulk-count></strong>
-  <label class="row gap-sm">완료일 <input type="date" class="input" data-bulk-date value="${today()}"></label>
-  <button class="btn btn-primary" data-bulk-done>선택 항목 완료 처리</button>
+  <label class="row gap-sm">상태 <select class="input" data-bulk-status>${options(statuses, '', { empty: '변경 안 함' })}</select></label>
+  <label class="row gap-sm" data-bulk-date-wrap hidden>완료일 <input type="date" class="input" data-bulk-date value="${today()}"></label>
+  <label class="row gap-sm">담당자 <select class="input" data-bulk-assignee>${options(people, '', { empty: '변경 안 함' })}</select></label>
+  <button class="btn btn-primary" data-bulk-apply>선택 항목에 적용</button>
   <button class="btn-link" data-bulk-clear>선택 해제</button>
-  <span class="muted small">상태가 「완료」로 바뀌고 완료일이 입력됩니다. ${esc(notifyTeam)}에는 알림이 한 번만 갑니다.</span>
+  <span class="muted small">고른 항목만 바뀝니다. 담당자를 고르면 선택한 요청의 담당자가 그 사람으로 바뀌고, 알림은 건별이 아닌 요약으로 한 번만 갑니다.</span>
 </div>`;
 
 function sync(el, sel) {
@@ -56,19 +59,29 @@ export function bindPicks(el, sel, ids) {
 export function bindBulkBar(el, sel, { kind, table, label }) {
   const bar = $('[data-bulk-bar]', el);
   if (!bar) return;
+  const stSel = $('[data-bulk-status]', bar);
+  const dateWrap = $('[data-bulk-date-wrap]', bar);
+  const syncDate = () => { dateWrap.hidden = stSel.value !== '완료'; };
+  stSel.addEventListener('change', syncDate);
+  syncDate();
   $('[data-bulk-clear]', bar).addEventListener('click', () => { sel.clear(); sync(el, sel); });
-  $('[data-bulk-done]', bar).addEventListener('click', async (e) => {
-    const date = $('[data-bulk-date]', bar).value;
-    if (!date) return toast('완료일을 입력하세요.', 'error');
+  $('[data-bulk-apply]', bar).addEventListener('click', async (e) => {
+    const status = stSel.value || null;
+    const assignee = $('[data-bulk-assignee]', bar).value || null;
+    const date = status === '완료' ? $('[data-bulk-date]', bar).value : null;
+    if (!status && !assignee) return toast('변경할 상태나 담당자를 고르세요.', 'error');
+    if (status === '완료' && !date) return toast('완료일을 입력하세요.', 'error');
     const ids = [...sel];
     if (!ids.length) return;
-    if (!(await confirmBox(`선택한 ${label} ${ids.length}건을 완료일 ${date}로 완료 처리합니다.`, { ok: '완료 처리' }))) return;
+    const what = [status && `상태 「${status}」${date ? ` (완료일 ${date})` : ''}`, assignee && `담당자 「${profileName(assignee)}」`].filter(Boolean).join(', ');
+    if (!(await confirmBox(`선택한 ${label} ${ids.length}건을 ${what}(으)로 변경합니다.`, { ok: '적용' }))) return;
     e.target.disabled = true;
     try {
-      const n = await S.db.rpc('bulk_complete', { p_kind: kind, p_ids: ids, p_date: date });
+      const n = await S.db.rpc('bulk_update', { p_kind: kind, p_ids: ids, p_status: status, p_date: date, p_assignee: assignee });
       await loadTable(table);
       sel.clear();
-      toast(n ? `${n}건을 완료 처리했습니다.` : '이미 같은 완료일로 완료된 요청입니다.');
+      stSel.value = ''; $('[data-bulk-assignee]', bar).value = ''; syncDate();
+      toast(n ? `${n}건을 변경했습니다.` : '이미 같은 값이라 바뀐 요청이 없습니다.');
       S.hooks.rerender();
     } catch (err) { toast(errMsg(err), 'error'); } finally { e.target.disabled = false; }
   });

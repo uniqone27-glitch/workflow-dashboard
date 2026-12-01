@@ -1,9 +1,9 @@
 // 02 협업 요청: 촬영·기타 업무를 위해 물류/발주팀 구성원에게 시간 협업을 요청
-import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612011423';
-import { ROLES } from './constants.js?v=202612011423';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, today } from './ui.js?v=202612011423';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612011423';
-import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612011423';
+import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612011436';
+import { ROLES } from './constants.js?v=202612011436';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, today } from './ui.js?v=202612011436';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612011436';
+import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612011436';
 
 export const COLLAB_PURPOSES = ['촬영 지원', '제품 세팅·이동', '입고·검수 지원', '샘플 확인', '기타'];
 export const COLLAB_STATUSES = ['요청', '수락', '완료', '반려'];
@@ -47,7 +47,7 @@ export function collabView(route, el) {
       <label class="check"><input type="checkbox" data-f="assigned" ${f.assigned ? 'checked' : ''}><span>내 담당만</span></label>
       <input class="input search" data-f="q" placeholder="목적·이유·장소·요청자 검색" value="${esc(f.q)}">
     </div>
-    ${sel ? bulkBar('요청자') : ''}
+    ${sel ? bulkBar({ statuses: COLLAB_STATUSES, people: logisticsMembers() }) : ''}
     <div class="card table-card" id="collab-results"></div>`;
 
   const draw = () => {

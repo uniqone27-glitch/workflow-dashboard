@@ -1,13 +1,13 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612011423';
-import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612011423';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612011423';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612011423';
-import { openDetail, openProduct } from './detail.js?v=202612011423';
-import { devReqView } from './devreq.js?v=202612011423';
-import { collabView } from './collab.js?v=202612011423';
-import { PATCH_NOTES } from './patchnotes.js?v=202612011423';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612011423';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612011436';
+import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612011436';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612011436';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612011436';
+import { openDetail, openProduct } from './detail.js?v=202612011436';
+import { devReqView } from './devreq.js?v=202612011436';
+import { collabView } from './collab.js?v=202612011436';
+import { PATCH_NOTES } from './patchnotes.js?v=202612011436';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612011436';
 
 export const ROUTES = [
   { name: 'dashboard', no: '01', label: '통합 대시보드' },
@@ -188,7 +188,7 @@ function requestView(route, el) {
       <label class="check"><input type="checkbox" id="show-cancel" ${f.cancelled ? 'checked' : ''}><span>취소 포함</span></label>
       <button class="btn-link" id="reset">필터 초기화</button>
     </div>
-    ${bulk ? bulkBar(ROLES[KINDS[kind].requester]) : ''}
+    ${bulk ? bulkBar({ statuses: STATUSES, people: designers().map((d) => [d.id, d.name]) }) : ''}
     <div class="card table-card"><div id="results"></div></div>`;
 
   const filtered = () => {
