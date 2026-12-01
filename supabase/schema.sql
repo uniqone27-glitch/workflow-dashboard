@@ -530,7 +530,8 @@ begin
       values (role_t, ent, rid, '신규 ' || title, label, auth.uid());
     end loop;
   else
-    if diff ? 'status' then
+    -- 일괄 완료(bulk_complete_shoot) 중에는 건별 상태 알림 생략 (요약 알림 1건만)
+    if diff ? 'status' and coalesce(current_setting('app.bulk', true), '') <> 'on' then
       insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
       values (req_role, ent, rid,
               case when n->>'status' = '완료' then title || ' 완료' else title || ' 상태 변경: ' || (n->>'status') end,
@@ -1190,3 +1191,34 @@ language sql stable security definer set search_path = public as $$
     when p_entity = 'design' then public.my_role() = 'brand'
     else false end
 $$;
+
+-- ---------------------------------------------------------------------
+-- 촬영 요청 일괄 완료 (v1.30)
+create or replace function public.bulk_complete_shoot(p_ids uuid[], p_date date) returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  n     integer;
+  first text;
+begin
+  if public.my_role() not in ('admin','design') then
+    raise exception '권한이 없습니다: 일괄 완료는 디자인팀만 할 수 있습니다.';
+  end if;
+  if p_date is null then raise exception '완료일을 입력하세요.'; end if;
+  perform set_config('app.bulk', 'on', true);
+  update public.shoot_requests
+     set status = '완료', completed_date = p_date
+   where id = any(p_ids) and not cancelled
+     and (status is distinct from '완료' or completed_date is distinct from p_date);
+  get diagnostics n = row_count;
+  perform set_config('app.bulk', 'off', true);
+  if n > 0 then
+    select code into first from public.shoot_requests where id = any(p_ids) order by code limit 1;
+    insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
+    values ('brand', 'shoot', p_ids[1], '촬영 요청 ' || n || '건 완료',
+            '완료일 ' || to_char(p_date, 'YYYY-MM-DD') || ' · ' || coalesce(first, '') || case when n > 1 then ' 외 ' || (n - 1) || '건' else '' end,
+            auth.uid());
+  end if;
+  return n;
+end $$;
+revoke all on function public.bulk_complete_shoot(uuid[], date) from public, anon;
+grant execute on function public.bulk_complete_shoot(uuid[], date) to authenticated;
