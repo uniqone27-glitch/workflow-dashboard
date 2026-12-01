@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES } from './constants.js?v=202612011413';
+import { CATEGORIES } from './constants.js?v=202612011423';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -299,7 +299,7 @@ export function demoBackend() {
       }
       if (table === 'collab_requests' && !['admin', 'logistics'].includes(r)) {
         if (row.requester_id !== uid()) throw new Error('본인이 등록한 요청만 수정할 수 있습니다.');
-        if (['status', 'response'].some((k) => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(row[k]))) throw new Error('진행 상태·답변은 물류/발주팀만 변경할 수 있습니다.');
+        if (['status', 'response', 'completed_date'].some((k) => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(row[k]))) throw new Error('진행 상태·답변은 물류/발주팀만 변경할 수 있습니다.');
         if (row.status !== '요청') throw new Error('물류/발주팀이 수락한 요청은 수정할 수 없습니다. 변경 사항은 댓글로 남겨 주세요.');
       }
       const before = structuredClone(row);
@@ -308,6 +308,10 @@ export function demoBackend() {
         const label = `${row.code} · ${row.purpose} · ${row.req_date}`;
         if (before.status !== row.status) {
           row.status_changed_at = now(); row.status_changed_by = uid();
+          if (row.status === '완료' && !row.completed_date) row.completed_date = new Date().toISOString().slice(0, 10);
+          if (row.status !== '완료') row.completed_date = null;
+        }
+        if (before.status !== row.status && !bulkMode) {
           devNotify({ entity_type: 'collab', target_user: row.requester_id, title: `협업 요청 ${row.status === '완료' ? '완료' : `상태 변경: ${row.status}`}`, body: label }, row);
         }
         (row.assignee_ids || []).filter((u) => !(before.assignee_ids || []).includes(u)).forEach((u) => devNotify({ entity_type: 'collab', target_user: u, title: '협업 요청 담당자로 배정됨', body: label }, row));
@@ -356,21 +360,31 @@ export function demoBackend() {
     async downloadUrl(path) { return blobs[path] || (path.startsWith('demo:') ? path.slice(5) : ''); },
     async removeFile(path) { delete blobs[path]; },
     async rpc(fn, args) {
-      if (fn === 'bulk_complete_shoot') {
-        if (!['admin', 'design'].includes(role())) throw new Error('권한이 없습니다: 일괄 완료는 디자인팀만 할 수 있습니다.');
-        let n = 0; let first = null;
+      if (fn === 'bulk_complete' || fn === 'bulk_complete_shoot') {
+        const k = args.p_kind || 'shoot';
+        const T = { package: ['package_requests', '패키지 디자인 요청', 'logistics'], shoot: ['shoot_requests', '촬영 요청', 'brand'], design: ['design_requests', '디자인 작업 요청', 'brand'], collab: ['collab_requests', '협업 요청', null] }[k];
+        if (!T) throw new Error('알 수 없는 업무입니다.');
+        const ok = k === 'collab' ? ['admin', 'logistics'] : ['admin', 'design'];
+        if (!ok.includes(role())) throw new Error(`권한이 없습니다: 일괄 완료는 ${k === 'collab' ? '물류/발주팀' : '디자인팀'}만 할 수 있습니다.`);
+        const done = [];
         bulkMode = true;
         try {
           for (const id of args.p_ids) {
-            const row = db.shoot_requests.find((x) => x.id === id && !x.cancelled);
-            if (!row) continue;
-            await api.update('shoot_requests', { id }, { status: '완료', completed_date: args.p_date });
-            n += 1; first ||= row;
+            const row = db[T[0]].find((x) => x.id === id && !x.cancelled);
+            if (!row || (row.status === '완료' && row.completed_date === args.p_date)) continue;
+            await api.update(T[0], { id }, { status: '완료', completed_date: args.p_date });
+            done.push(row);
           }
         } finally { bulkMode = false; }
-        if (n) devNotify({ entity_type: 'shoot', target_role: 'brand', title: `촬영 요청 ${n}건 완료`, body: `완료일 ${args.p_date} · ${first.code}${n > 1 ? ` 외 ${n - 1}건` : ''}` }, first);
+        const sum = (list) => `완료일 ${args.p_date} · ${list[0].code}${list.length > 1 ? ` 외 ${list.length - 1}건` : ''}`;
+        if (done.length && T[2]) devNotify({ entity_type: k, target_role: T[2], title: `${T[1]} ${done.length}건 완료`, body: sum(done) }, done[0]);
+        if (done.length && !T[2]) {
+          const by = {};
+          done.forEach((r) => (by[r.requester_id] ||= []).push(r));
+          Object.entries(by).forEach(([u, list]) => devNotify({ entity_type: 'collab', target_user: u, title: `협업 요청 ${list.length}건 완료`, body: sum(list) }, list[0]));
+        }
         save();
-        return n;
+        return done.length;
       }
       if (fn !== 'admin_delete_user') throw new Error('지원하지 않는 기능입니다.');
       if (role() !== 'admin') throw new Error('권한이 없습니다: 사용자 삭제는 관리자만 할 수 있습니다.');

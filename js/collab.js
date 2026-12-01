@@ -1,8 +1,9 @@
 // 02 협업 요청: 촬영·기타 업무를 위해 물류/발주팀 구성원에게 시간 협업을 요청
-import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612011413';
-import { ROLES } from './constants.js?v=202612011413';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, today } from './ui.js?v=202612011413';
-import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612011413';
+import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612011423';
+import { ROLES } from './constants.js?v=202612011423';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, today } from './ui.js?v=202612011423';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612011423';
+import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612011423';
 
 export const COLLAB_PURPOSES = ['촬영 지원', '제품 세팅·이동', '입고·검수 지원', '샘플 확인', '기타'];
 export const COLLAB_STATUSES = ['요청', '수락', '완료', '반려'];
@@ -30,6 +31,8 @@ const logisticsMembers = (cur = []) => {
 // ---------------------------------------------------------------- 목록
 export function collabView(route, el) {
   const f = S.filters.collab ||= { status: 'open', purpose: '', mine: false, assigned: false, q: '' };
+  // 물류/발주팀·관리자는 여러 건을 체크해 한 번에 완료 처리
+  const sel = canProcessCollab() ? bulkSelection(el, 'collab') : null;
   el.innerHTML = `
     <div class="dev-intro card">
       <div><h3>물류/발주팀 협업 요청</h3>
@@ -44,6 +47,7 @@ export function collabView(route, el) {
       <label class="check"><input type="checkbox" data-f="assigned" ${f.assigned ? 'checked' : ''}><span>내 담당만</span></label>
       <input class="input search" data-f="q" placeholder="목적·이유·장소·요청자 검색" value="${esc(f.q)}">
     </div>
+    ${sel ? bulkBar('요청자') : ''}
     <div class="card table-card" id="collab-results"></div>`;
 
   const draw = () => {
@@ -59,8 +63,9 @@ export function collabView(route, el) {
       .sort((a, b) => (`${a.req_date}${a.time_start || ''}` > `${b.req_date}${b.time_start || ''}` ? 1 : -1));
     const dash = '<span class="muted">-</span>';
     $('#collab-results', el).innerHTML = list.length ? `<div class="table-scroll"><table class="table collab-table">
-      <thead><tr><th>협업 목적</th><th>협업 이유</th><th>요청 일자</th><th>요청 시간</th><th>장소</th><th>요청부서</th><th>요청자</th><th>담당자</th><th>상태</th></tr></thead>
+      <thead><tr>${sel ? pickHead(sel, list.map((r) => r.id)) : ''}<th>협업 목적</th><th>협업 이유</th><th>요청 일자</th><th>요청 시간</th><th>장소</th><th>요청부서</th><th>요청자</th><th>담당자</th><th>완료일</th><th>상태</th></tr></thead>
       <tbody>${list.map((r) => `<tr data-collab="${r.id}" class="${r.req_date < today() && isOpen(r) ? 'hl' : ''}">
+        ${sel ? pickCell(sel, r.id) : ''}
         <td><strong>${esc(purposeText(r))}</strong></td>
         <td class="collab-reason">${esc(r.reason || '')}</td>
         <td>${fmtDate(r.req_date)}</td>
@@ -69,10 +74,13 @@ export function collabView(route, el) {
         <td>${esc(deptOf(r.requester_id))}</td>
         <td>${esc(profileName(r.requester_id))}</td>
         <td>${assigneeText(r) ? esc(assigneeText(r)) : '<span class="muted">미배정</span>'}</td>
+        <td>${r.completed_date ? fmtDate(r.completed_date) : dash}</td>
         <td>${collabStatusPill(r.status)}</td></tr>`).join('')}</tbody></table></div>`
       : `<p class="empty big">${rows().length ? '조건에 맞는 협업 요청이 없습니다.' : '아직 등록된 협업 요청이 없습니다. 「+ 협업 요청하기」로 요청해 주세요.'}</p>`;
     $$('[data-collab]', el).forEach((tr) => tr.addEventListener('click', () => openCollab(tr.dataset.collab)));
+    if (sel) bindPicks(el, sel, list.map((r) => r.id));
   };
+  if (sel) bindBulkBar(el, sel, { kind: 'collab', table: 'collab_requests', label: '협업 요청' });
   $$('[data-f]', el).forEach((i) => {
     const h = () => { f[i.dataset.f] = i.type === 'checkbox' ? i.checked : i.value.trim(); draw(); };
     i.addEventListener(i.dataset.f === 'q' ? 'input' : 'change', i.dataset.f === 'q' ? debounce(h, 200) : h);
@@ -210,11 +218,13 @@ function renderCollab(panel, id) {
         <div class="status-pick">${COLLAB_STATUSES.map((s) => `<label><input type="radio" name="status" value="${s}" ${r.status === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>
         <div class="field"><span>담당자 (요청 받는 자) <small class="muted">여러 명 선택 가능 · 새로 배정된 사람에게 알림</small></span>
           <div class="checks assignee-pick">${logisticsMembers(r.assignee_ids || []).map(([pid, name]) => `<label class="check"><input type="checkbox" data-assignee value="${esc(pid)}" ${(r.assignee_ids || []).includes(pid) ? 'checked' : ''}><span>${esc(name)}</span></label>`).join('') || '<span class="muted small">물류/발주팀 구성원이 없습니다.</span>'}</div></div>
+        <label class="field"><span>완료일 <small class="muted">완료 처리 시 자동 입력 (바꿀 수 있음)</small></span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}" style="max-width:200px"></label>
         <label class="field"><span>처리 메모 · 답변 <small class="muted">요청자에게 알림이 갑니다</small></span>
           <textarea class="input" name="response" rows="3" placeholder="예: 11/25 10시 김물류 지원 예정, 반려 사유 등">${esc(r.response || '')}</textarea></label>
         <div class="row"><span class="muted small">${r.status_changed_at ? `상태 변경: ${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : ''}</span><div class="grow"></div><button class="btn btn-primary">처리 내용 저장</button></div>
       </form>` : `<dl class="fields">
         <div><dt>진행 상태</dt><dd>${collabStatusPill(r.status)}</dd></div>
+        <div><dt>완료일</dt><dd>${r.completed_date ? fmtDate(r.completed_date) : '-'}</dd></div>
         <div><dt>담당자</dt><dd>${esc(assigneeText(r) || '미배정')}</dd></div>
         <div class="wide"><dt>처리 메모 · 답변</dt><dd>${r.response ? nl(r.response) : '<span class="muted">아직 답변이 없습니다.</span>'}</dd></div>
       </dl>`}
@@ -252,6 +262,8 @@ function renderCollab(panel, id) {
       if (st !== r.status) patch.status = st;
       if (ids.join() !== (r.assignee_ids || []).join()) patch.assignee_ids = ids;
       if (resp !== (r.response || null)) patch.response = resp;
+      const cd = pf.completed_date.value || null;
+      if (st === '완료' && cd !== (r.completed_date || null)) patch.completed_date = cd;
       if (!Object.keys(patch).length) return toast('변경된 내용이 없습니다.');
       try {
         await S.db.update('collab_requests', { id }, patch);
