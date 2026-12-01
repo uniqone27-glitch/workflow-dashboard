@@ -1,12 +1,12 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202611231559';
-import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202611231559';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202611231559';
-import { openDetail, openProduct } from './detail.js?v=202611231559';
-import { devReqView } from './devreq.js?v=202611231559';
-import { collabView } from './collab.js?v=202611231559';
-import { PATCH_NOTES } from './patchnotes.js?v=202611231559';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202611231559';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612011413';
+import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612011413';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612011413';
+import { openDetail, openProduct } from './detail.js?v=202612011413';
+import { devReqView } from './devreq.js?v=202612011413';
+import { collabView } from './collab.js?v=202612011413';
+import { PATCH_NOTES } from './patchnotes.js?v=202612011413';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612011413';
 
 export const ROUTES = [
   { name: 'dashboard', no: '01', label: '통합 대시보드' },
@@ -159,6 +159,9 @@ function requestView(route, el) {
   const typeList = kind === 'package' ? PACKAGE_TYPES : kind === 'shoot' ? SHOOT_TYPES : kind === 'design' ? S.data.design_work_types.map((w) => w.name) : [];
   const requesters = S.data.profiles.filter((p) => p.role !== 'pending');
   const drafts = S.data.drafts.filter((d) => !kind || d.kind === kind);
+  // 촬영 요청: 디자인팀·관리자는 여러 건을 체크해 한 번에 완료 처리
+  const bulk = kind === 'shoot' && can.work();
+  const sel = bulk ? (el._sel ||= new Set()) : null;
 
   el.innerHTML = `
     ${kind === 'package' ? `<div id="fu-banner">${followupBanner()}</div>` : ''}
@@ -184,6 +187,13 @@ function requestView(route, el) {
       <label class="check"><input type="checkbox" id="show-cancel" ${f.cancelled ? 'checked' : ''}><span>취소 포함</span></label>
       <button class="btn-link" id="reset">필터 초기화</button>
     </div>
+    ${bulk ? `<div class="bulk-bar" id="bulk-bar" hidden>
+      <strong id="bulk-count"></strong>
+      <label class="row gap-sm">완료일 <input type="date" class="input" id="bulk-date" value="${today()}"></label>
+      <button class="btn btn-primary" id="bulk-done">선택 항목 완료 처리</button>
+      <button class="btn-link" id="bulk-clear">선택 해제</button>
+      <span class="muted small">상태가 「완료」로 바뀌고 실제 완료일이 입력됩니다. 브랜드팀에는 알림이 한 번만 갑니다.</span>
+    </div>` : ''}
     <div class="card table-card"><div id="results"></div></div>`;
 
   const filtered = () => {
@@ -224,10 +234,55 @@ function requestView(route, el) {
     $('#status-seg', el).innerHTML = [['', '전체'], ...STATUSES.map((s) => [s, s])].map(([v, l]) => `
       <button class="${f.status === v ? 'on' : ''}" data-status="${v}">${l} <em>${noStatus.filter((r) => !v || r.status === v).length}</em></button>`).join('');
     $$('[data-status]', el).forEach((b) => b.addEventListener('click', () => { f.status = b.dataset.status; update(); }));
-    $('#results', el).innerHTML = base.length ? requestTable(base, !kind, kind) : '<p class="empty big">조건에 맞는 업무가 없습니다.</p>';
-    $$('tr[data-req]', el).forEach((tr) => tr.addEventListener('click', () => { const [k, id] = tr.dataset.req.split(':'); openDetail(k, id); }));
+    if (sel) { const vis = new Set(base.filter((r) => !r.cancelled).map((r) => r.id)); [...sel].forEach((id) => { if (!vis.has(id)) sel.delete(id); }); }
+    $('#results', el).innerHTML = base.length ? requestTable(base, !kind, kind, sel) : '<p class="empty big">조건에 맞는 업무가 없습니다.</p>';
+    $$('tr[data-req]', el).forEach((tr) => tr.addEventListener('click', (e) => {
+      if (e.target.closest('[data-pick-cell]')) return;
+      const [k, id] = tr.dataset.req.split(':'); openDetail(k, id);
+    }));
+    if (sel) {
+      $$('[data-pick-cell]', el).forEach((td) => td.addEventListener('click', (e) => {
+        const cb = $('[data-pick]', td);
+        if (!cb) return;
+        if (e.target !== cb) cb.checked = !cb.checked;
+        cb.checked ? sel.add(cb.dataset.pick) : sel.delete(cb.dataset.pick);
+        drawBulk();
+      }));
+      $('[data-pick-all]', el)?.addEventListener('change', (e) => {
+        base.filter((r) => !r.cancelled).forEach((r) => (e.target.checked ? sel.add(r.id) : sel.delete(r.id)));
+        drawBulk();
+      });
+      drawBulk();
+    }
     el._rows = base;
   };
+  function drawBulk() {
+    const bar = $('#bulk-bar', el);
+    if (!bar) return;
+    bar.hidden = !sel.size;
+    $('#bulk-count', el).textContent = `${sel.size}건 선택`;
+    $$('[data-pick]', el).forEach((cb) => { cb.checked = sel.has(cb.dataset.pick); cb.closest('tr').classList.toggle('is-picked', cb.checked); });
+    const all = $('[data-pick-all]', el);
+    if (all) { const boxes = $$('[data-pick]', el); all.checked = boxes.length > 0 && boxes.every((c) => c.checked); all.indeterminate = !all.checked && boxes.some((c) => c.checked); }
+  }
+  if (bulk) {
+    $('#bulk-clear', el).addEventListener('click', () => { sel.clear(); drawBulk(); });
+    $('#bulk-done', el).addEventListener('click', async (e) => {
+      const date = $('#bulk-date', el).value;
+      if (!date) return toast('완료일을 입력하세요.', 'error');
+      const ids = [...sel];
+      if (!ids.length) return;
+      if (!(await confirmBox(`선택한 촬영 요청 ${ids.length}건을 완료일 ${date}로 완료 처리합니다.`, { ok: '완료 처리' }))) return;
+      e.target.disabled = true;
+      try {
+        const n = await S.db.rpc('bulk_complete_shoot', { p_ids: ids, p_date: date });
+        await loadTable('shoot_requests');
+        sel.clear();
+        toast(`${n ?? ids.length}건을 완료 처리했습니다.`);
+        S.hooks.rerender();
+      } catch (err) { toast(errMsg(err), 'error'); } finally { e.target.disabled = false; }
+    });
+  }
 
   $('#q', el).addEventListener('input', debounce((e) => { f.q = e.target.value.trim(); update(); }, 200));
   $('#sort', el).addEventListener('change', (e) => { f.sort = e.target.value; update(); });
@@ -241,20 +296,23 @@ function requestView(route, el) {
   el._update = update;
 }
 
-function requestTable(list, showKind, kind = null) {
+function requestTable(list, showKind, kind = null, sel = null) {
   // 02 패키지 · 03 촬영: 「유통 제품명(한글)」 · 「유통 제품명(영문)」 (촬영은 카테고리 포함)
   const shoot = kind === 'shoot';
   const named = shoot || kind === 'package';
   const retail = (r) => shootRetailName(r) || requestTitle(r);
   const retailEn = (r) => product(r.product_id)?.retail_name_en || '';
   const dash = '<span class="muted">-</span>';
+  const pickable = (r) => !r.cancelled;
+  const allOn = sel && list.some(pickable) && list.filter(pickable).every((r) => sel.has(r.id));
   return `<div class="table-scroll"><table class="table">
     <thead><tr>
-      <th>제품 이미지</th><th>요청번호</th>${showKind ? '<th>구분</th>' : ''}<th>브랜드</th>${named ? `<th>유통 제품명(한글)</th><th>유통 제품명(영문)</th>${shoot ? '<th>컬러</th><th>카테고리</th>' : ''}` : '<th>제품명 / 작업명</th>'}<th>${shoot ? '촬영 유형' : '요청 유형'}</th>
+      ${sel ? `<th class="pick-col"><input type="checkbox" data-pick-all title="보이는 요청 전체 선택" ${allOn ? 'checked' : ''}></th>` : ''}<th>제품 이미지</th><th>요청번호</th>${showKind ? '<th>구분</th>' : ''}<th>브랜드</th>${named ? `<th>유통 제품명(한글)</th><th>유통 제품명(영문)</th>${shoot ? '<th>컬러</th><th>카테고리</th>' : ''}` : '<th>제품명 / 작업명</th>'}<th>${shoot ? '촬영 유형' : '요청 유형'}</th>
       <th>요청 부서</th><th>요청자</th><th>담당자</th><th>우선순위</th><th>요청일</th><th>희망 완료일</th><th>상태</th>
     </tr></thead>
     <tbody>${list.map((r) => `
-      <tr data-req="${r._kind}:${r.id}" class="${r.cancelled ? 'is-cancel' : ''}">
+      <tr data-req="${r._kind}:${r.id}" class="${r.cancelled ? 'is-cancel' : ''}${sel?.has(r.id) ? ' is-picked' : ''}">
+        ${sel ? `<td class="pick-col" data-pick-cell>${pickable(r) ? `<input type="checkbox" data-pick="${r.id}" ${sel.has(r.id) ? 'checked' : ''}>` : ''}</td>` : ''}
         <td>${thumb(r.product_id, 'sm', requestThumbAtt(r))}</td>
         <td class="mono">${esc(r.code)}</td>
         ${showKind ? `<td>${KINDS[r._kind].short}</td>` : ''}
