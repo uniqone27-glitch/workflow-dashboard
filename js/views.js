@@ -1,13 +1,14 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612031055';
-import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612031055';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612031055';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612031055';
-import { openDetail, openProduct } from './detail.js?v=202612031055';
-import { devReqView } from './devreq.js?v=202612031055';
-import { collabView } from './collab.js?v=202612031055';
-import { PATCH_NOTES } from './patchnotes.js?v=202612031055';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612031055';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612031416';
+import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612031416';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612031416';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612031416';
+import { openDetail, openProduct } from './detail.js?v=202612031416';
+import { devReqView } from './devreq.js?v=202612031416';
+import { collabView } from './collab.js?v=202612031416';
+import { calendarView } from './calendar.js?v=202612031416';
+import { PATCH_NOTES } from './patchnotes.js?v=202612031416';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612031416';
 
 export const ROUTES = [
   { name: 'dashboard', no: '01', label: '통합 대시보드' },
@@ -15,9 +16,10 @@ export const ROUTES = [
   { name: 'package', no: '03', label: '패키지 디자인 요청' },
   { name: 'shoot', no: '04', label: '촬영 요청' },
   { name: 'design', no: '05', label: '디자인 작업 요청' },
-  { name: 'products', no: '06', label: '제품 통합 관리' },
-  { name: 'devreq', no: '07', label: '개발요청' },
-  { name: 'patchnotes', no: '08', label: '패치노트' },
+  { name: 'calendar', no: '06', label: '업무 캘린더' },
+  { name: 'products', no: '07', label: '제품 통합 관리' },
+  { name: 'devreq', no: '08', label: '개발요청' },
+  { name: 'patchnotes', no: '09', label: '패치노트' },
   { name: 'admin', no: '⚙', label: '사용자 · 설정', admin: true },
   { name: 'tasks', label: '전체 업무', title: '전체 업무 목록', hidden: true },
 ];
@@ -27,7 +29,7 @@ export function renderView(route, el, fresh = false) {
   if (!fresh && el.dataset.route === route.name && el._update) { el._update(); return; }
   el.dataset.route = route.name;
   el._update = null;
-  const fn = { dashboard: dashboardView, package: requestView, shoot: requestView, design: requestView, tasks: requestView, products: productsView, collab: collabView, devreq: devReqView, patchnotes: patchNotesView, admin: adminView }[route.name];
+  const fn = { dashboard: dashboardView, package: requestView, shoot: requestView, design: requestView, tasks: requestView, products: productsView, collab: collabView, calendar: calendarView, devreq: devReqView, patchnotes: patchNotesView, admin: adminView }[route.name];
   fn(route, el);
 }
 
@@ -261,7 +263,7 @@ function requestTable(list, showKind, kind = null, sel = null) {
   return `<div class="table-scroll"><table class="table">
     <thead><tr>
       ${sel ? pickHead(sel, list.filter((r) => !r.cancelled).map((r) => r.id)) : ''}<th>제품 이미지</th><th>요청번호</th>${showKind ? '<th>구분</th>' : ''}<th>브랜드</th>${named ? `<th>유통 제품명(한글)</th><th>유통 제품명(영문)</th>${shoot ? '<th>컬러</th><th>카테고리</th>' : ''}` : '<th>제품명 / 작업명</th>'}<th>${shoot ? '촬영 유형' : '요청 유형'}</th>
-      <th>요청 부서</th><th>요청자</th><th>담당자</th><th>우선순위</th><th>요청일</th><th>희망 완료일</th><th>상태</th>
+      <th>요청 부서</th><th>요청자</th><th>담당자</th><th>우선순위</th><th>요청일</th><th>희망 완료일</th><th>예상 완료일</th><th>상태</th>
     </tr></thead>
     <tbody>${list.map((r) => `
       <tr data-req="${r._kind}:${r.id}" class="${r.cancelled ? 'is-cancel' : ''}${sel?.has(r.id) ? ' is-picked' : ''}">
@@ -279,6 +281,7 @@ function requestTable(list, showKind, kind = null, sel = null) {
         <td>${priorityTag(r.priority)}</td>
         <td>${fmtDate(r.created_at)}</td>
         <td class="${isOverdue(r) ? 'over' : ''}">${fmtDate(r.due_date)}</td>
+        <td class="${isOpen(r) && r.expected_date && r.expected_date < today() ? 'over' : ''}">${r.expected_date ? fmtDate(r.expected_date) : dash}</td>
         <td>${statusPill(r.status, r.cancelled)}</td>
       </tr>`).join('')}</tbody></table></div>`;
 }
