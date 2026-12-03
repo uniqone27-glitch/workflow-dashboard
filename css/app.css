@@ -534,3 +534,29 @@ select.ss-native { display: none !important; }
 
 /* v1.31 일괄 완료: 협업 요청 표 */
 .collab-table .pick-col { width: 36px; }
+
+/* 06 업무 캘린더 */
+.cal-title { min-width: 120px; text-align: center; font-size: 18px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cal-head { background: var(--surface-2); padding: 8px; text-align: center; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.cal-head.sun, .cal-cell.sun .cal-day { color: var(--danger); }
+.cal-head.sat, .cal-cell.sat .cal-day { color: var(--accent); }
+.cal-cell { background: var(--surface); min-height: 118px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal-cell.out { background: var(--surface-2); }
+.cal-cell.out > * { opacity: .45; }
+.cal-cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; }
+.cal-n { font-weight: 500; font-size: 11px; color: var(--text-3); }
+.cal-item { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid var(--req); background: var(--req-soft); border-radius: 6px; padding: 3px 6px; font: 500 12px/1.35 var(--font); color: var(--text); cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cal-item small { display: block; font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.cal-item b { font-weight: 700; }
+.cal-item:hover { filter: brightness(.96); }
+.cal-item.k-shoot { border-left-color: var(--wip); background: var(--wip-soft); }
+.cal-item.k-design { border-left-color: var(--done); background: var(--done-soft); }
+.cal-item.done { opacity: .5; text-decoration: line-through; }
+.cal-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--req); margin-right: 5px; vertical-align: 1px; }
+.cal-dot.k-shoot { background: var(--wip); } .cal-dot.k-design { background: var(--done); }
+@media (max-width: 760px) {
+  .cal-cell { min-height: 80px; padding: 3px; }
+  .cal-item small { display: none; }
+}
