@@ -1,8 +1,8 @@
-import { S, can, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612011436';
+import { S, can, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612031055';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, optionNames } from './constants.js?v=202612011436';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox } from './ui.js?v=202612011436';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612011436';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, optionNames } from './constants.js?v=202612031055';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612031055';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612031055';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -593,7 +593,7 @@ export function openRequestForm(kind, opts = {}) {
   body.addEventListener('change', (e) => {
     const inp = e.target.closest('[data-pick]');
     if (!inp) return;
-    state.files[inp.dataset.pick].push(...inp.files);
+    state.files[inp.dataset.pick].push(...keepUploadable(inp.files));
     inp.value = '';
     drawFiles();
     form.classList.add('dirty');
@@ -707,10 +707,13 @@ export function openRequestForm(kind, opts = {}) {
       // 패키지 요청: 이미지는 제품 이미지(모든 팀 공유)로, 그 외 파일은 각 요청의 첨부파일로 저장
       const isImg = isImgFile;
       const reqFiles = kind === 'package' && pid ? files.filter((f) => !isImg(f)) : files;
-      if (kind === 'package' && pid && files.some(isImg)) await uploadFiles('product', pid, 'product_image', files.filter(isImg));
-      for (const c of created) if (reqFiles.length) await uploadFiles(kind, c.id, 'reference', reqFiles);
+      // 요청은 이미 등록됐으므로 파일 업로드 실패는 모아서 안내 (폼을 열어 두면 중복 등록 위험)
+      const upErr = [];
+      const up = (...a) => uploadFiles(...a).catch((e) => { upErr.push(e.message); });
+      if (kind === 'package' && pid && files.some(isImg)) await up('product', pid, 'product_image', files.filter(isImg));
+      for (const c of created) if (reqFiles.length) await up(kind, c.id, 'reference', reqFiles);
       // 촬영 요청: 촬영 제품 이미지 추가 업로드
-      if (kind === 'shoot' && state.files.prodimg.length) for (const c of created) await uploadFiles(kind, c.id, 'product_image', state.files.prodimg);
+      if (kind === 'shoot' && state.files.prodimg.length) for (const c of created) await up(kind, c.id, 'product_image', state.files.prodimg);
       // 촬영 요청: 물류/발주팀 이미지를 다시 올리지 않고 같은 파일로 연결
       if (linkIds.length) {
         const src = S.data.attachments.filter((a) => linkIds.includes(a.id));
@@ -727,6 +730,7 @@ export function openRequestForm(kind, opts = {}) {
       form.classList.remove('dirty');
       m.close();
       toast(`${created.length}건의 ${KINDS[kind].short} 요청을 등록했습니다. 관련 팀에 바로 공유됩니다.`);
+      if (upErr.length) toast(`요청은 등록됐지만 일부 파일을 올리지 못했습니다. 상세 화면에서 다시 첨부해 주세요. ${[...new Set(upErr)].join(' / ')}`, 'error');
       S.hooks.rerender();
       if (created.length === 1) openDetail(kind, created[0].id);
       else if (pid) openProduct(pid);
@@ -764,7 +768,7 @@ export function openProductForm(p = null) {
     const list = $('[data-picked=pimg]', m.el);
     if (list) list.innerHTML = picked.map((f, i) => `<span class="file-chip"><img src="${esc(f._url || (f._url = URL.createObjectURL(f)))}" alt="">${esc(f.name)}<button type="button" class="chip-x" data-unpick="${i}">✕</button></span>`).join('');
   };
-  $('[data-pick=pimg]', m.el)?.addEventListener('change', (e) => { picked.push(...e.target.files); e.target.value = ''; drawPicked(); });
+  $('[data-pick=pimg]', m.el)?.addEventListener('change', (e) => { picked.push(...keepUploadable(e.target.files)); e.target.value = ''; drawPicked(); });
   m.el.addEventListener('click', (e) => { const b = e.target.closest('[data-unpick]'); if (b) { e.preventDefault(); picked.splice(Number(b.dataset.unpick), 1); drawPicked(); } });
   form.addEventListener('input', () => form.classList.add('dirty'));
   form.addEventListener('submit', async (e) => {

@@ -1,13 +1,13 @@
-import { supabaseBackend, demoBackend } from './db.js?v=202612011436';
-import { S, loadAll, loadTable, ensureUrls, thumbPaths, myNotifications, can, allRequests, isOverdue, requestTitle, isAssignee } from './store.js?v=202612011436';
-import { KINDS } from './constants.js?v=202612011436';
-import { ROLES } from './constants.js?v=202612011436';
-import { $, $$, esc, toast, errMsg, timeAgo, openModal, openLightbox } from './ui.js?v=202612011436';
-import { renderView, ROUTES, hasNewPatchNotes } from './views.js?v=202612011436';
-import { openDetail, openProduct, refreshOpenPanels, closeAllPanels } from './detail.js?v=202612011436';
-import { openDevRequest } from './devreq.js?v=202612011436';
-import { openCollab } from './collab.js?v=202612011436';
-import { initCombos } from './combo.js?v=202612011436';
+import { supabaseBackend, demoBackend } from './db.js?v=202612031055';
+import { S, loadAll, loadTable, ensureUrls, thumbPaths, myNotifications, can, allRequests, isOverdue, requestTitle, isAssignee } from './store.js?v=202612031055';
+import { KINDS } from './constants.js?v=202612031055';
+import { ROLES } from './constants.js?v=202612031055';
+import { $, $$, esc, toast, errMsg, timeAgo, openModal, openLightbox } from './ui.js?v=202612031055';
+import { renderView, ROUTES, hasNewPatchNotes } from './views.js?v=202612031055';
+import { openDetail, openProduct, refreshOpenPanels, closeAllPanels } from './detail.js?v=202612031055';
+import { openDevRequest } from './devreq.js?v=202612031055';
+import { openCollab } from './collab.js?v=202612031055';
+import { initCombos } from './combo.js?v=202612031055';
 
 // 모든 드롭다운을 검색 가능한 드롭다운으로 (새로 그려지는 화면·팝업 포함)
 initCombos();

@@ -1,9 +1,9 @@
 // 02 협업 요청: 촬영·기타 업무를 위해 물류/발주팀 구성원에게 시간 협업을 요청
-import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612011436';
-import { ROLES } from './constants.js?v=202612011436';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, today } from './ui.js?v=202612011436';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612011436';
-import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612011436';
+import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612031055';
+import { ROLES } from './constants.js?v=202612031055';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable, today } from './ui.js?v=202612031055';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612031055';
+import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612031055';
 
 export const COLLAB_PURPOSES = ['촬영 지원', '제품 세팅·이동', '입고·검수 지원', '샘플 확인', '기타'];
 export const COLLAB_STATUSES = ['요청', '수락', '완료', '반려'];
@@ -125,7 +125,7 @@ export function openCollabForm(edit = null) {
     box.innerHTML = files.map((fl, i) => `<span class="file-chip">${esc(fl.name)}<button type="button" class="chip-x" data-rm="${i}" title="삭제">✕</button></span>`).join('');
     $$('[data-rm]', box).forEach((b) => b.addEventListener('click', () => { files.splice(+b.dataset.rm, 1); drawFiles(); }));
   };
-  $('[data-collab-files]', form).addEventListener('change', (e) => { files = files.concat([...e.target.files]); e.target.value = ''; drawFiles(); });
+  $('[data-collab-files]', form).addEventListener('change', (e) => { files = files.concat(keepUploadable(e.target.files)); e.target.value = ''; drawFiles(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = {

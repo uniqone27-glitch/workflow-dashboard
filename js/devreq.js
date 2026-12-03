@@ -1,8 +1,8 @@
 // 07 개발요청: 대시보드 수정·보완·신규 기능·오류 요청 (모든 구성원)
-import { S, can, profileName, attachmentsOf, loadTable, ensureUrls } from './store.js?v=202612011436';
-import { ROLES } from './constants.js?v=202612011436';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce } from './ui.js?v=202612011436';
-import { openDrawer, findPanel, attachmentBlock, bindAttachments, commentsBlock, bindComments, uploadFiles, isImage } from './detail.js?v=202612011436';
+import { S, can, profileName, attachmentsOf, loadTable, ensureUrls } from './store.js?v=202612031055';
+import { ROLES } from './constants.js?v=202612031055';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable } from './ui.js?v=202612031055';
+import { openDrawer, findPanel, attachmentBlock, bindAttachments, commentsBlock, bindComments, uploadFiles, isImage } from './detail.js?v=202612031055';
 
 export const DEV_TYPES = ['오류', '수정', '보완', '신규 기능'];
 export const DEV_AREAS = ['공통', '통합 대시보드', '패키지 디자인 요청', '촬영 요청', '디자인 작업 요청', '제품 통합 관리', '사용자 · 설정', '기타'];
@@ -100,7 +100,7 @@ export function openDevForm(edit = null) {
     box.innerHTML = files.map((fl, i) => `<span class="file-chip">${esc(fl.name)}<button type="button" class="chip-x" data-rm="${i}" title="삭제">✕</button></span>`).join('');
     $$('[data-rm]', box).forEach((b) => b.addEventListener('click', () => { files.splice(+b.dataset.rm, 1); drawFiles(); }));
   };
-  $('[data-dev-files]', form)?.addEventListener('change', (e) => { files = files.concat([...e.target.files]); e.target.value = ''; drawFiles(); });
+  $('[data-dev-files]', form)?.addEventListener('change', (e) => { files = files.concat(keepUploadable(e.target.files)); e.target.value = ''; drawFiles(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = {
@@ -118,9 +118,11 @@ export function openDevForm(edit = null) {
         toast('저장했습니다.');
       } else {
         const [row] = await S.db.insert('dev_requests', v);
-        if (files.length) await uploadFiles('dev', row.id, 'file', files);
+        let upErr = '';
+        if (files.length) await uploadFiles('dev', row.id, 'file', files).catch((e) => { upErr = e.message; });
         await loadTable('dev_requests');
         toast(`개발 요청을 등록했습니다. (${row.code || ''})`);
+        if (upErr) toast(`요청은 등록됐지만 일부 파일을 올리지 못했습니다. 상세 화면에서 다시 첨부해 주세요. ${upErr}`, 'error');
         form.classList.remove('dirty');
         m.close();
         S.hooks.rerender();

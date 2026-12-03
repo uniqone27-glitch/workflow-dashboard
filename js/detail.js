@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable } from './store.js?v=202612011436';
-import { KINDS, ROLES, STATUSES, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612011436';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm } from './ui.js?v=202612011436';
-import { openRequestForm, openProductForm } from './forms.js?v=202612011436';
-import { launchSummary, progCell, histText } from './views.js?v=202612011436';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable } from './store.js?v=202612031055';
+import { KINDS, ROLES, STATUSES, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612031055';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612031055';
+import { openRequestForm, openProductForm } from './forms.js?v=202612031055';
+import { launchSummary, progCell, histText } from './views.js?v=202612031055';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -48,22 +48,32 @@ export function refreshOpenPanels() {
 }
 
 // ---------------------------------------------------------------- 파일 업로드 공통
+// 한 파일이 실패해도 나머지는 계속 올리고, 실패한 파일은 끝에 모아서 알려 줌
 export async function uploadFiles(entity, entityId, kind, files) {
   const out = [];
+  const failed = [];
   for (const file of files) {
+    if (file.size > MAX_UPLOAD) { failed.push(`${file.name} (${MAX_UPLOAD_TEXT} 초과)`); continue; }
     const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
     const path = `${entity}/${entityId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    await S.db.upload(path, file);
+    try {
+      await S.db.upload(path, file);
+    } catch (e) { failed.push(`${file.name} (${errMsg(e)})`); continue; }
     try {
       const [row] = await S.db.insert('attachments', { entity_type: entity, entity_id: entityId, kind, storage_path: path, file_name: file.name, mime_type: file.type, size_bytes: file.size });
       out.push(row);
     } catch (e) {
       await S.db.removeFile(path).catch(() => {});
-      throw e;
+      failed.push(`${file.name} (${errMsg(e)})`);
     }
   }
   await loadTable('attachments');
   await ensureUrls(out.map((a) => a.storage_path));
+  if (failed.length) {
+    const err = new Error(`${out.length}개는 올렸지만 ${failed.length}개는 올리지 못했습니다: ${failed.join(', ')}`);
+    err.uploaded = out;
+    throw err;
+  }
   return out;
 }
 
@@ -115,7 +125,8 @@ export function bindAttachments(el, rerender) {
   $$('.att-block', el).forEach((block) => {
     const [entity, id, kind] = block.dataset.att.split(':');
     $('[data-upload]', block)?.addEventListener('change', async (e) => {
-      const files = [...e.target.files];
+      const files = keepUploadable(e.target.files);
+      e.target.value = '';
       if (!files.length) return;
       toast('업로드 중…');
       try { await uploadFiles(entity, id, kind, files); toast('업로드했습니다.'); rerender(); } catch (err) { toast(errMsg(err), 'error'); }

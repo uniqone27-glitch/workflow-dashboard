@@ -67,8 +67,23 @@ export function toast(msg, type = 'info') {
   toastTimer = setTimeout(() => el.classList.remove('show'), type === 'error' ? 6000 : 2800);
 }
 
+// 파일 1개당 업로드 한도 (Supabase 저장소 한도와 같게 유지)
+export const MAX_UPLOAD = 50 * 1024 * 1024;
+export const MAX_UPLOAD_TEXT = '50MB';
+
+// 파일 선택 시: 한도를 넘는 파일은 빼고 알려 줌
+export function keepUploadable(files) {
+  const list = [...files];
+  const big = list.filter((f) => f.size > MAX_UPLOAD);
+  if (big.length) {
+    toast(`${MAX_UPLOAD_TEXT}를 넘는 파일은 올릴 수 없어 제외했습니다: ${big.map((f) => `${f.name} (${(f.size / 1048576).toFixed(0)}MB)`).join(', ')} — 용량을 줄이거나 공유폴더 경로로 전달해 주세요.`, 'error');
+  }
+  return list.filter((f) => f.size <= MAX_UPLOAD);
+}
+
 export function errMsg(e) {
   const m = e?.message || String(e);
+  if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(m)) return `파일 용량이 ${MAX_UPLOAD_TEXT} 한도를 넘어 올릴 수 없습니다.`;
   if (/JSON object requested|0 rows|no rows/i.test(m)) return '권한이 없거나 대상을 찾을 수 없습니다.';
   if (/row-level security/i.test(m)) return '권한이 없습니다. (서버에서 거부됨)';
   return m;
