@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612082000';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612082000';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612082000';
-import { openRequestForm, openProductForm } from './forms.js?v=202612082000';
-import { launchSummary, progCell, histText } from './views.js?v=202612082000';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612082008';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612082008';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612082008';
+import { openRequestForm, openProductForm } from './forms.js?v=202612082008';
+import { launchSummary, progCell, histText } from './views.js?v=202612082008';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -62,10 +62,13 @@ const REVIEW_STAGE = '검수필요';
 const FIGMA_RESULT_LABEL = '결과물 Figma URL';
 // 수정필요 단계: 검수필요와 같이 항목 숨김 · 「결과물 Figma URL」 · Figma 코멘트 작성 완료 체크 (v1.45, 요청 부서·디자인팀 모두 체크 가능)
 const REVISION_STAGE = '수정필요';
-const HIDE_ALL_STAGES = [...PLAN_STAGES, REVIEW_STAGE, REVISION_STAGE];
+// 검수완료 단계: 검수필요와 같이 항목 숨김 · 「결과물 Figma URL」 (v1.46)
+const APPROVED_STAGE = '검수완료';
+const RESULT_FIGMA_STAGES = [REVIEW_STAGE, REVISION_STAGE, APPROVED_STAGE];
+const HIDE_ALL_STAGES = [...PLAN_STAGES, ...RESULT_FIGMA_STAGES];
 // 보완필요 단계: 「Figma 내 코멘트 작성 완료」 체크 (디자인 작업 요청, v1.44)
 const FIX_STAGE = '보완필요';
-const figmaLabel = (st, def) => (FIGMA_REQ_STAGES.includes(st) ? FIGMA_REQ_LABEL : [REVIEW_STAGE, REVISION_STAGE].includes(st) ? FIGMA_RESULT_LABEL : def);
+const figmaLabel = (st, def) => (FIGMA_REQ_STAGES.includes(st) ? FIGMA_REQ_LABEL : RESULT_FIGMA_STAGES.includes(st) ? FIGMA_RESULT_LABEL : def);
 const statusPick = (choices, cur) => `<div class="status-pick">${choices.map((s) => `<label><input type="radio" name="status" value="${s}" ${cur === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- 파일 업로드 공통
