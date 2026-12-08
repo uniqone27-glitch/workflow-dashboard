@@ -572,3 +572,4 @@ select.ss-native { display: none !important; }
 .hide-on-req[hidden] { display: none !important; }
 .show-on-supp[hidden] { display: none !important; }
 .show-on-supp { margin-top: 16px; }
+.show-on-fix[hidden] { display: none !important; }
