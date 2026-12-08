@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081707';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081707';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081707';
-import { openRequestForm, openProductForm } from './forms.js?v=202612081707';
-import { launchSummary, progCell, histText } from './views.js?v=202612081707';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081713';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081713';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081713';
+import { openRequestForm, openProductForm } from './forms.js?v=202612081713';
+import { launchSummary, progCell, histText } from './views.js?v=202612081713';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -50,6 +50,8 @@ export function refreshOpenPanels() {
 // 진행 상태 선택 (현재 상태가 다른 팀 상태면 아무것도 선택되지 않은 채로 표시)
 // 「요청」 단계의 Figma URL 항목 이름 (v1.38)
 const FIGMA_REQ_LABEL = '기획안 Figma URL';
+// 기획 단계(요청 · 보완필요): 완료일·결과물·작업 메모·완료 파일 숨김, Figma 항목은 「기획안 Figma URL」 (v1.37~v1.39)
+const PLAN_STAGES = ['요청', '보완필요'];
 const statusPick = (choices, cur) => `<div class="status-pick">${choices.map((s) => `<label><input type="radio" name="status" value="${s}" ${cur === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- 파일 업로드 공통
@@ -358,7 +360,7 @@ function renderRequest(panel, kind, id) {
   const choices = r.cancelled ? [] : statusChoices(kind, r);
   const reqStatusOk = !workable && choices.length > 0;
   // 「요청」 단계에서는 예상·실제 완료일, 결과물, 작업 메모, 완료 파일을 숨김 (v1.37)
-  const reqStage = r.status === '요청';
+  const reqStage = PLAN_STAGES.includes(r.status);
   const rerender = () => { const t = el.scrollTop; renderRequest(panel, kind, id); el.scrollTop = t; };
 
   const reqRows = {
@@ -506,9 +508,9 @@ function renderRequest(panel, kind, id) {
   // 작업 현황에서 「요청」을 고르면 해당 항목 숨김, 다른 상태를 고르면 다시 표시
   const syncReqStage = () => {
     const st = (wf && $('[name=status]:checked', wf)?.value) || r.status;
-    $$('.section.work .hide-on-req', el).forEach((x) => { x.hidden = st === '요청'; });
+    $$('.section.work .hide-on-req', el).forEach((x) => { x.hidden = PLAN_STAGES.includes(st); });
     const fl = $('[data-figma-label]', el);
-    if (fl) fl.textContent = st === '요청' ? FIGMA_REQ_LABEL : 'Figma 작업 URL';
+    if (fl) fl.textContent = PLAN_STAGES.includes(st) ? FIGMA_REQ_LABEL : 'Figma 작업 URL';
   };
   syncReqStage();
   wf?.addEventListener('change', (e) => { if (e.target.name === 'status') syncReqStage(); });
