@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081713';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081713';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081713';
-import { openRequestForm, openProductForm } from './forms.js?v=202612081713';
-import { launchSummary, progCell, histText } from './views.js?v=202612081713';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081727';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081727';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081727';
+import { openRequestForm, openProductForm } from './forms.js?v=202612081727';
+import { launchSummary, progCell, histText } from './views.js?v=202612081727';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -51,7 +51,9 @@ export function refreshOpenPanels() {
 // 「요청」 단계의 Figma URL 항목 이름 (v1.38)
 const FIGMA_REQ_LABEL = '기획안 Figma URL';
 // 기획 단계(요청 · 보완필요): 완료일·결과물·작업 메모·완료 파일 숨김, Figma 항목은 「기획안 Figma URL」 (v1.37~v1.39)
-const PLAN_STAGES = ['요청', '보완필요'];
+const PLAN_STAGES = ['요청', '보완필요', '보완완료'];
+// 보완완료 단계: 요청 부서가 보완 자료를 바로 올릴 수 있도록 「파일 추가」 표시 (v1.40)
+const SUPPLEMENT_STAGE = '보완완료';
 const statusPick = (choices, cur) => `<div class="status-pick">${choices.map((s) => `<label><input type="radio" name="status" value="${s}" ${cur === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- 파일 업로드 공통
@@ -461,6 +463,7 @@ function renderRequest(panel, kind, id) {
         reqStage ? null : ['작업 메모', nl(r.work_memo), true],
         ['상태 변경', r.status_changed_at ? `${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : '-', true],
       ])}`}
+      ${can.attach(kind, 'reference') && !r.cancelled ? `<div class="show-on-supp" ${r.status === SUPPLEMENT_STAGE ? '' : 'hidden'}>${attachmentBlock(kind, id, [], { title: '보완 자료', uploadKind: 'reference', empty: '「파일 추가」로 보완 자료를 올리세요. 올린 파일은 위 「요청 정보」의 첨부파일에 함께 표시됩니다.' })}</div>` : ''}
       <div class="hide-on-req" ${reqStage ? 'hidden' : ''}>${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}</div>
     </section>
 
@@ -507,13 +510,14 @@ function renderRequest(panel, kind, id) {
   const wf = $('.work-form', el);
   // 작업 현황에서 「요청」을 고르면 해당 항목 숨김, 다른 상태를 고르면 다시 표시
   const syncReqStage = () => {
-    const st = (wf && $('[name=status]:checked', wf)?.value) || r.status;
+    const st = $('.section.work [name=status]:checked', el)?.value || r.status;
     $$('.section.work .hide-on-req', el).forEach((x) => { x.hidden = PLAN_STAGES.includes(st); });
+    $$('.section.work .show-on-supp', el).forEach((x) => { x.hidden = st !== SUPPLEMENT_STAGE; });
     const fl = $('[data-figma-label]', el);
     if (fl) fl.textContent = PLAN_STAGES.includes(st) ? FIGMA_REQ_LABEL : 'Figma 작업 URL';
   };
   syncReqStage();
-  wf?.addEventListener('change', (e) => { if (e.target.name === 'status') syncReqStage(); });
+  [wf, rf].forEach((f) => f?.addEventListener('change', (e) => { if (e.target.name === 'status') syncReqStage(); }));
   if (wf) {
     wf.addEventListener('input', () => wf.classList.add('dirty'));
     wf.addEventListener('submit', async (e) => {
