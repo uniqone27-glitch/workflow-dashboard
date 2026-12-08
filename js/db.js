@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612081952';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612082000';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -140,7 +140,7 @@ export function demoBackend() {
   const WORK = {
     package_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'work_url', 'result_url', 'completed_date'],
     shoot_requests: ['status', 'assignee_id', 'assignee_ids', 'scheduled_date', 'expected_date', 'work_memo', 'result_url', 'completed_date'],
-    design_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'figma_url', 'figma_comment_done', 'result_url', 'completed_date'],
+    design_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'figma_url', 'figma_comment_done', 'revision_comment_done', 'result_url', 'completed_date'],
   };
   const WRITE = {
     products: ['admin', 'logistics'], launch_readiness: ['admin', 'brand'], brands: ['admin', 'logistics', 'brand'],
@@ -297,7 +297,7 @@ export function demoBackend() {
           if (bad.length) throw new Error(`디자인팀은 담당자·진행 상태·일정·결과물·작업 메모만 수정할 수 있습니다. (수정 불가 항목: ${bad.join(', ')})`);
           if (keys.includes('status') && !WORKER_STATUSES.includes(patch.status)) throw new Error('디자인팀은 진행 상태를 보완필요·작업중·검수필요·아카이빙완료로만 바꿀 수 있습니다.');
         } else if (r === REQ[table][0]) {
-          const bad = keys.filter((k) => WORK[table].includes(k) && k !== 'status' && k !== 'completed_date');
+          const bad = keys.filter((k) => WORK[table].includes(k) && !['status', 'completed_date', 'revision_comment_done'].includes(k));
           if (bad.length) throw new Error(`담당자·일정·결과물은 디자인팀만 변경할 수 있습니다. (수정 불가 항목: ${bad.join(', ')})`);
           if (keys.includes('status') && !REQUESTER_STATUSES.includes(patch.status)) throw new Error('요청 부서는 진행 상태를 요청·보완완료·수정필요·검수완료로만 바꿀 수 있습니다.');
         } else throw new Error('이 업무를 수정할 권한이 없습니다.');
