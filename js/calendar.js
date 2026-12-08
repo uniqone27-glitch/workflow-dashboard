@@ -1,8 +1,8 @@
 // 06 업무 캘린더: 디자인팀이 입력한 「예상 완료일」 기준으로 요청을 달력에 표시
-import { S, allRequests, requestTitle, designers, assigneesOf, assigneeNames } from './store.js?v=202612081538';
-import { KINDS } from './constants.js?v=202612081538';
-import { $, $$, esc, options, today } from './ui.js?v=202612081538';
-import { openDetail } from './detail.js?v=202612081538';
+import { S, allRequests, requestTitle, designers, assigneesOf, assigneeNames, isDone } from './store.js?v=202612081556';
+import { KINDS } from './constants.js?v=202612081556';
+import { $, $$, esc, options, today } from './ui.js?v=202612081556';
+import { openDetail } from './detail.js?v=202612081556';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -16,7 +16,7 @@ export function calendarView(route, el) {
   const items = () => allRequests().filter((r) => !r.cancelled && r.expected_date
     && (!st.kind || r._kind === st.kind)
     && (!st.who || (st.who === 'none' ? !assigneesOf(r).length : assigneesOf(r).includes(st.who)))
-    && (!st.hideDone || r.status !== '완료'));
+    && (!st.hideDone || !isDone(r)));
 
   const draw = () => {
     const list = items();
@@ -28,16 +28,16 @@ export function calendarView(route, el) {
     const weeks = Math.ceil((first.getDay() + last.getDate()) / 7);
     const monthKey = `${st.y}-${pad(st.m + 1)}`;
     const inMonth = list.filter((r) => r.expected_date.startsWith(monthKey));
-    const noDate = allRequests().filter((r) => !r.cancelled && !r.expected_date && r.status !== '완료' && (!st.kind || r._kind === st.kind)).length;
+    const noDate = allRequests().filter((r) => !r.cancelled && !r.expected_date && !isDone(r) && (!st.kind || r._kind === st.kind)).length;
     const t = today();
     let cells = '';
     for (let i = 0; i < weeks * 7; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       const key = ymd(d);
-      const rs = (byDay[key] || []).sort((a, b) => (a.status === '완료') - (b.status === '완료') || String(a.code).localeCompare(String(b.code)));
+      const rs = (byDay[key] || []).sort((a, b) => isDone(a) - isDone(b) || String(a.code).localeCompare(String(b.code)));
       cells += `<div class="cal-cell${d.getMonth() !== st.m ? ' out' : ''}${key === t ? ' today' : ''}${d.getDay() === 0 ? ' sun' : d.getDay() === 6 ? ' sat' : ''}">
         <div class="cal-day">${d.getDate()}${rs.length ? `<span class="cal-n">${rs.length}건</span>` : ''}</div>
-        ${rs.map((r) => `<button class="cal-item k-${r._kind}${r.status === '완료' ? ' done' : ''}" data-cal="${r._kind}:${r.id}"
+        ${rs.map((r) => `<button class="cal-item k-${r._kind}${isDone(r) ? ' done' : ''}" data-cal="${r._kind}:${r.id}"
             title="${esc(`[${KINDS[r._kind].short}] ${r.code || ''} ${requestTitle(r)}\n상태: ${r.status}\n담당: ${assigneeNames(r) || '미배정'}`)}">
             <b>${esc(KINDS[r._kind].short)}</b> ${esc(requestTitle(r))}<small>${esc(assigneeNames(r) || '미배정')} · ${esc(r.status)}</small></button>`).join('')}
       </div>`;

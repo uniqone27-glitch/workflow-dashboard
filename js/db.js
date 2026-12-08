@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES } from './constants.js?v=202612081538';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612081556';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -105,6 +105,7 @@ export function demoBackend() {
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
   if (!db) db = seed();
   db.dev_requests ||= [];
+  ['package_requests', 'shoot_requests', 'design_requests'].forEach((t) => (db[t] || []).forEach((r) => { if (r.status === '완료') r.status = DONE_STATUS; }));
   db.collab_requests ||= [];
   db.categories ||= CATEGORIES.map((name, i) => ({ name, sort: i + 1, active: true }));
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* 용량 초과 무시 */ } };
@@ -178,7 +179,14 @@ export function demoBackend() {
     const pp = db.products.find((p) => p.id === row.product_id); const pname = pp ? pp.retail_name || pp.online_name : '';
     const body = `${row.code} · ${row.title || pname}`;
     if (op === 'create') req[2].forEach((r) => notify({ target_role: r, title: `신규 ${title}`, body }));
-    if (changes.status && !bulkMode) notify({ target_role: req[0], title: row.status === '완료' ? `${title} 완료` : `${title} 상태 변경: ${row.status}`, body });
+    if (changes.status && !bulkMode) {
+      if (REQUESTER_STATUSES.includes(row.status)) {
+        // 요청 부서가 바꾼 상태 → 담당 디자이너 (미배정이면 디자인팀 전체)
+        const to = row.assignee_ids?.length ? row.assignee_ids : null;
+        if (to) to.forEach((u) => notify({ target_user: u, title: `${title} 상태 변경: ${row.status}`, body }));
+        else notify({ target_role: 'design', title: `${title} 상태 변경: ${row.status}`, body });
+      } else notify({ target_role: req[0], title: row.status === DONE_STATUS ? `${title} 완료` : `${title} 상태 변경: ${row.status}`, body });
+    }
     if (changes.assignee_ids && !bulkMode) {
       const prev = before?.assignee_ids?.length ? before.assignee_ids : before?.assignee_id ? [before.assignee_id] : [];
       (row.assignee_ids || []).filter((u) => !prev.includes(u)).forEach((u) => notify({ target_user: u, title: `${title} 담당자로 배정됨`, body }));
@@ -287,9 +295,11 @@ export function demoBackend() {
         } else if (r === 'design') {
           const bad = keys.filter((k) => !WORK[table].includes(k));
           if (bad.length) throw new Error(`디자인팀은 담당자·진행 상태·일정·결과물·작업 메모만 수정할 수 있습니다. (수정 불가 항목: ${bad.join(', ')})`);
+          if (keys.includes('status') && !WORKER_STATUSES.includes(patch.status)) throw new Error('디자인팀은 진행 상태를 보완필요·작업중·검수필요·아카이빙완료로만 바꿀 수 있습니다.');
         } else if (r === REQ[table][0]) {
-          const bad = keys.filter((k) => WORK[table].includes(k));
-          if (bad.length) throw new Error(`담당자와 진행 상태는 디자인팀만 변경할 수 있습니다. (수정 불가 항목: ${bad.join(', ')})`);
+          const bad = keys.filter((k) => WORK[table].includes(k) && k !== 'status' && k !== 'completed_date');
+          if (bad.length) throw new Error(`담당자·일정·결과물은 디자인팀만 변경할 수 있습니다. (수정 불가 항목: ${bad.join(', ')})`);
+          if (keys.includes('status') && !REQUESTER_STATUSES.includes(patch.status)) throw new Error('요청 부서는 진행 상태를 요청·보완완료·수정필요·검수완료로만 바꿀 수 있습니다.');
         } else throw new Error('이 업무를 수정할 권한이 없습니다.');
       }
       if (table === 'dev_requests' && r !== 'admin') {
@@ -327,8 +337,8 @@ export function demoBackend() {
       }
       if (REQ[table] && before.status !== row.status) {
         row.status_changed_at = now(); row.status_changed_by = uid();
-        if (row.status === '완료' && !row.completed_date) row.completed_date = new Date().toISOString().slice(0, 10);
-        if (row.status !== '완료') row.completed_date = null;
+        if (row.status === DONE_STATUS && !row.completed_date) row.completed_date = new Date().toISOString().slice(0, 10);
+        if (row.status !== DONE_STATUS) row.completed_date = null;
       }
       log(table, 'update', row, before);
       emit(table, 'UPDATE', row);
@@ -362,15 +372,17 @@ export function demoBackend() {
     async rpc(fn, args) {
       if (['bulk_update', 'bulk_complete', 'bulk_complete_shoot'].includes(fn)) {
         const k = args.p_kind || 'shoot';
-        const st = fn === 'bulk_update' ? args.p_status || null : '완료';
-        const date = st === '완료' ? args.p_date : null;
+        const done = (args.p_kind || 'shoot') === 'collab' ? '완료' : DONE_STATUS;
+        const st = fn === 'bulk_update' ? args.p_status || null : done;
+        const date = st === done ? args.p_date : null;
         const who = args.p_assignee || null;
         const T = { package: ['package_requests', '패키지 디자인 요청', 'logistics'], shoot: ['shoot_requests', '촬영 요청', 'brand'], design: ['design_requests', '디자인 작업 요청', 'brand'], collab: ['collab_requests', '협업 요청', null] }[k];
         if (!T) throw new Error('알 수 없는 업무입니다.');
         const ok = k === 'collab' ? ['admin', 'logistics'] : ['admin', 'design'];
         if (!ok.includes(role())) throw new Error(`권한이 없습니다: 일괄 처리는 ${k === 'collab' ? '물류/발주팀' : '디자인팀'}만 할 수 있습니다.`);
         if (!st && !who) throw new Error('변경할 상태나 담당자를 고르세요.');
-        if (st === '완료' && !date) throw new Error('완료일을 입력하세요.');
+        if (st === done && !date) throw new Error('완료일을 입력하세요.');
+        if (st && k !== 'collab' && role() === 'design' && !WORKER_STATUSES.includes(st)) throw new Error('디자인팀은 진행 상태를 보완필요·작업중·검수필요·아카이빙완료로만 바꿀 수 있습니다.');
         const stDone = []; const asDone = []; let n = 0;
         bulkMode = true;
         try {
@@ -378,9 +390,9 @@ export function demoBackend() {
             const row = db[T[0]].find((x) => x.id === id && !x.cancelled);
             if (!row) continue;
             const patch = {};
-            if (st && (row.status !== st || (st === '완료' && row.completed_date !== date))) {
+            if (st && (row.status !== st || (st === done && row.completed_date !== date))) {
               patch.status = st;
-              if (st === '완료') patch.completed_date = date;
+              if (st === done) patch.completed_date = date;
               if (row.status !== st) stDone.push(row);
             }
             if (who && JSON.stringify(row.assignee_ids || []) !== JSON.stringify([who])) {
@@ -393,7 +405,7 @@ export function demoBackend() {
           }
         } finally { bulkMode = false; }
         const sum = (list) => `${date ? `완료일 ${date} · ` : ''}${list[0].code}${list.length > 1 ? ` 외 ${list.length - 1}건` : ''}`;
-        const stTitle = (cnt) => `${T[1]} ${cnt}건 ${st === '완료' ? '완료' : `상태 변경: ${st}`}`;
+        const stTitle = (cnt) => `${T[1]} ${cnt}건 ${st === done ? '완료' : `상태 변경: ${st}`}`;
         if (stDone.length && T[2]) devNotify({ entity_type: k, target_role: T[2], title: stTitle(stDone.length), body: sum(stDone) }, stDone[0]);
         if (stDone.length && !T[2]) {
           const by = {};
@@ -453,7 +465,7 @@ export function demoBackend() {
       package_requests: [
         base({ id: 'k1', code: 'PKG-DEMO-0001', product_id: 'p1', design_type: '제품 박스', package_spec: '1250 × 1250 × 120 (골판지 5겹)', required_text: '제조국, KC 인증번호, 취급주의', priority: '높음', due_date: d(6), requester_id: 'u-log', created_at: ts(-6) }),
         base({ id: 'k2', code: 'PKG-DEMO-0002', product_id: 'p2', design_type: '라벨', priority: '긴급', due_date: d(-1), requester_id: 'u-log', status: '작업중', assignee_id: 'u-design', expected_date: d(1), created_at: ts(-3) }),
-        base({ id: 'k3', code: 'PKG-DEMO-0003', product_id: 'p3', design_type: '설명서', priority: '보통', due_date: d(-5), requester_id: 'u-log', status: '완료', assignee_id: 'u-design2', completed_date: d(-6), created_at: ts(-14) }),
+        base({ id: 'k3', code: 'PKG-DEMO-0003', product_id: 'p3', design_type: '설명서', priority: '보통', due_date: d(-5), requester_id: 'u-log', status: '아카이빙완료', assignee_id: 'u-design2', completed_date: d(-6), created_at: ts(-14) }),
       ],
       shoot_requests: [
         base({ id: 's1', code: 'SHT-DEMO-0001', product_id: 'p3', purpose: '신제품 론칭', shoot_types: ['호리존 촬영', '콘셉트 촬영(세트장 연출)'], location: '외부 스튜디오', shoot_options: [], quantity: 30, priority: '높음', due_date: d(3), requester_id: 'u-brand', status: '작업중', assignee_id: 'u-design2', scheduled_date: d(1), created_at: ts(-4) }),

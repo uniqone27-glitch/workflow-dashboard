@@ -45,7 +45,7 @@ export function nl(v) {
 
 export function statusPill(status, cancelled) {
   if (cancelled) return `<span class="pill pill-cancel">취소</span>`;
-  const cls = { 요청: 'pill-req', 작업중: 'pill-wip', 완료: 'pill-done' }[status] || '';
+  const cls = { 요청: 'pill-req', 보완필요: 'pill-warn', 보완완료: 'pill-req', 작업중: 'pill-wip', 검수필요: 'pill-check', 수정필요: 'pill-warn', 검수완료: 'pill-ok', 아카이빙완료: 'pill-done', 완료: 'pill-done' }[status] || '';
   return `<span class="pill ${cls}">${esc(status)}</span>`;
 }
 export function priorityTag(p) {

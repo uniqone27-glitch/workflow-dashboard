@@ -1,14 +1,14 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612081538';
-import { KINDS, ROLES, STATUSES, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612081538';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612081538';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612081538';
-import { openDetail, openProduct } from './detail.js?v=202612081538';
-import { devReqView } from './devreq.js?v=202612081538';
-import { collabView } from './collab.js?v=202612081538';
-import { calendarView } from './calendar.js?v=202612081538';
-import { PATCH_NOTES } from './patchnotes.js?v=202612081538';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612081538';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612081556';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612081556';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612081556';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612081556';
+import { openDetail, openProduct } from './detail.js?v=202612081556';
+import { devReqView } from './devreq.js?v=202612081556';
+import { collabView } from './collab.js?v=202612081556';
+import { calendarView } from './calendar.js?v=202612081556';
+import { PATCH_NOTES } from './patchnotes.js?v=202612081556';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612081556';
 
 export const ROUTES = [
   { name: 'dashboard', no: '01', label: '통합 대시보드' },
@@ -41,21 +41,22 @@ function dashboardView(route, el) {
     const kpis = [
       ['전체 업무 요청', all.length, ''],
       ['요청', cnt((r) => r.status === '요청'), 'status=요청'],
-      ['작업중', cnt((r) => r.status === '작업중'), 'status=작업중'],
-      ['완료', cnt((r) => r.status === '완료'), 'status=완료'],
+      ['진행중', cnt((r) => statusGroup(r.status) === '진행중'), 'special=progress'],
+      ['완료', cnt((r) => statusGroup(r.status) === '완료'), `status=${DONE_STATUS}`],
       ['기한 초과', cnt(isOverdue), 'special=overdue', 'danger'],
       ['이번 주 완료 예정', cnt(dueThisWeek), 'special=week'],
     ];
-    const byStatus = (list) => STATUSES.map((s) => list.filter((r) => r.status === s).length);
+    const GROUPS = ['요청', '진행중', '완료'];
+    const byStatus = (list) => GROUPS.map((g) => list.filter((r) => statusGroup(r.status) === g).length);
     const bar = (vals) => {
       const total = vals.reduce((a, b) => a + b, 0) || 1;
-      return `<div class="stack-bar">${vals.map((v, i) => v ? `<span class="seg seg-${i}" style="width:${(v / total) * 100}%" title="${STATUSES[i]} ${v}"></span>` : '').join('')}</div>`;
+      return `<div class="stack-bar">${vals.map((v, i) => v ? `<span class="seg seg-${i}" style="width:${(v / total) * 100}%" title="${GROUPS[i]} ${v}"></span>` : '').join('')}</div>`;
     };
     const teamRows = [
       ['물류/발주팀', all.filter((r) => r._kind === 'package'), 'kind=package'],
       ['브랜드팀', all.filter((r) => r._kind !== 'package'), 'kind=brand'],
     ];
-    const designerRows = designers().map((d) => [d.name, all.filter((r) => isAssignee(r, d.id) && r.status !== '완료'), `assignee=${d.id}`])
+    const designerRows = designers().map((d) => [d.name, all.filter((r) => isAssignee(r, d.id) && isOpen(r)), `assignee=${d.id}`])
       .concat([['미배정', all.filter((r) => !assigneesOf(r).length && r.status === '요청'), 'assignee=none']]);
     const typeRows = Object.entries(KINDS).map(([k, v]) => [v.label, all.filter((r) => r._kind === k), `kind=${k}`]);
     const highPri = sortRequests(all.filter((r) => isOpen(r) && ['긴급', '높음'].includes(r.priority)), 'priority').slice(0, 8);
@@ -101,7 +102,7 @@ function dashboardView(route, el) {
 }
 
 function legend() {
-  return `<div class="legend"><i class="seg-0"></i>요청<i class="seg-1"></i>작업중<i class="seg-2"></i>완료</div>`;
+  return `<div class="legend"><i class="seg-0"></i>요청<i class="seg-1"></i>진행중<i class="seg-2"></i>완료</div>`;
 }
 
 export function histText(h) {
@@ -190,7 +191,7 @@ function requestView(route, el) {
       <label class="check"><input type="checkbox" id="show-cancel" ${f.cancelled ? 'checked' : ''}><span>취소 포함</span></label>
       <button class="btn-link" id="reset">필터 초기화</button>
     </div>
-    ${bulk ? bulkBar({ statuses: STATUSES, people: designers().map((d) => [d.id, d.name]) }) : ''}
+    ${bulk ? bulkBar({ statuses: can.admin() ? STATUSES : WORKER_STATUSES, people: designers().map((d) => [d.id, d.name]) }) : ''}
     <div class="card table-card"><div id="results"></div></div>`;
 
   const filtered = () => {
@@ -210,6 +211,7 @@ function requestView(route, el) {
       if (f.from && r.created_at.slice(0, 10) < f.from) return false;
       if (f.to && r.created_at.slice(0, 10) > f.to) return false;
       if (f.special === 'open' && !isOpen(r)) return false;
+      if (f.special === 'progress' && statusGroup(r.status) !== '진행중') return false;
       if (f.special === 'overdue' && !isOverdue(r)) return false;
       if (f.special === 'week' && !dueThisWeek(r)) return false;
       if (f.special === 'mine' && !isAssignee(r, S.me.id) && r.requester_id !== S.me.id) return false;
@@ -410,12 +412,12 @@ export function launchSummary(pid) {
   const detail = ds.filter((r) => r.work_type.includes('상세페이지'));
   const thumbs = ds.filter((r) => r.work_type.includes('썸네일'));
   const prog = (list, need) => {
-    const done = list.filter((r) => r.status === '완료').length;
+    const done = list.filter((r) => statusGroup(r.status) === '완료').length;
     if (need === '불필요' && !list.length) return { cls: 'na', text: '불필요' };
     if (!list.length) return need === '필요' ? { cls: 'warn', text: '필요 · 미요청' } : { cls: 'na', text: need === '미정' ? '미정' : '-' };
     if (done === list.length) return { cls: 'done', text: `완료 ${done}/${list.length}` };
-    const wip = list.some((r) => r.status === '작업중');
-    return { cls: wip ? 'wip' : 'req', text: `${wip ? '작업중' : '요청'} ${done}/${list.length}` };
+    const wip = list.some((r) => statusGroup(r.status) !== '요청');
+    return { cls: wip ? 'wip' : 'req', text: `${wip ? '진행중' : '요청'} ${done}/${list.length}` };
   };
   return {
     l, pk, sh, ds,

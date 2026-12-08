@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable } from './store.js?v=202612081538';
-import { KINDS, ROLES, STATUSES, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081538';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081538';
-import { openRequestForm, openProductForm } from './forms.js?v=202612081538';
-import { launchSummary, progCell, histText } from './views.js?v=202612081538';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081556';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081556';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081556';
+import { openRequestForm, openProductForm } from './forms.js?v=202612081556';
+import { launchSummary, progCell, histText } from './views.js?v=202612081556';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -46,6 +46,9 @@ export function refreshOpenPanels() {
     }
   });
 }
+
+// 진행 상태 선택 (현재 상태가 다른 팀 상태면 아무것도 선택되지 않은 채로 표시)
+const statusPick = (choices, cur) => `<div class="status-pick">${choices.map((s) => `<label><input type="radio" name="status" value="${s}" ${cur === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- 파일 업로드 공통
 // 한 파일이 실패해도 나머지는 계속 올리고, 실패한 파일은 끝에 모아서 알려 줌
@@ -349,6 +352,9 @@ function renderRequest(panel, kind, id) {
   const meta = KINDS[kind];
   const editable = can.editRequest(kind, r) && !r.cancelled;
   const workable = can.work() && !r.cancelled;
+  // 진행 상태: 팀마다 바꿀 수 있는 상태만 보임 (요청 부서: 요청·보완완료·수정필요·검수완료 / 디자인팀: 보완필요·작업중·검수필요·아카이빙완료)
+  const choices = r.cancelled ? [] : statusChoices(kind, r);
+  const reqStatusOk = !workable && choices.length > 0;
   const rerender = () => { const t = el.scrollTop; renderRequest(panel, kind, id); el.scrollTop = t; };
 
   const reqRows = {
@@ -400,7 +406,7 @@ function renderRequest(panel, kind, id) {
     <div class="drawer-actions">
       ${editable ? '<button class="btn btn-sm" data-edit>요청 내용 수정</button>' : ''}
       ${kind === 'shoot' && can.createRequest('design') ? '<button class="btn btn-sm btn-primary" data-follow>후속 디자인 요청 생성</button>' : ''}
-      ${editable && r.status !== '완료' ? '<button class="btn btn-sm" data-cancel>요청 취소</button>' : ''}
+      ${editable && !isDone(r) ? '<button class="btn btn-sm" data-cancel>요청 취소</button>' : ''}
       ${r.cancelled && can.editRequest(kind, r) ? '<button class="btn btn-sm" data-uncancel>취소 철회</button>' : ''}
       ${can.admin() ? '<button class="btn btn-sm btn-danger-ghost" data-delete>삭제</button>' : ''}
     </div>
@@ -421,9 +427,10 @@ function renderRequest(panel, kind, id) {
 
     <section class="section work">
       <h3>작업 현황</h3>
+      <div class="row gap-sm status-now"><span class="muted small">현재 상태</span>${statusPill(r.status, r.cancelled)}</div>
       ${workable ? `
       <form class="work-form">
-        <div class="status-pick">${STATUSES.map((s) => `<label><input type="radio" name="status" value="${s}" ${r.status === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>
+        ${statusPick(choices, r.status)}
         <div class="form-grid">
           <div class="field wide"><span>${kind === 'shoot' ? '담당자' : '담당 디자이너'} <small class="muted">여러 명 선택 가능 · 선택하지 않으면 미배정</small></span>${assigneePick(r)}</div>
           ${kind === 'shoot' ? `<label class="field"><span>촬영 예정일</span><input class="input" type="date" name="scheduled_date" value="${esc(r.scheduled_date || '')}"></label>` : ''}
@@ -434,7 +441,11 @@ function renderRequest(panel, kind, id) {
           <label class="field wide"><span>${kind === 'shoot' ? '촬영 진행 메모' : '작업 메모'}</span><textarea class="input" name="work_memo" rows="3">${esc(r.work_memo || '')}</textarea></label>
         </div>
         <div class="row"><span class="muted small">${r.status_changed_at ? `상태 변경: ${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : ''}</span><div class="grow"></div><button class="btn btn-primary">처리 내용 저장</button></div>
-      </form>` : fields([
+      </form>` : `${reqStatusOk ? `
+      <form class="req-status-form">
+        ${statusPick(choices, r.status)}
+        <div class="row"><span class="muted small">요청 부서는 요청 · 보완완료 · 수정필요 · 검수완료로 상태를 바꿀 수 있습니다. 바꾸면 담당 디자이너에게 알림이 갑니다.</span><div class="grow"></div><button class="btn btn-primary">상태 저장</button></div>
+      </form>` : ''}${fields([
         ['담당자', assigneesOf(r).length ? esc(assigneeNames(r)) : '<span class="muted">미배정</span>'],
         ['진행 상태', statusPill(r.status, r.cancelled)],
         kind === 'shoot' ? ['촬영 예정일', fmtDate(r.scheduled_date)] : null,
@@ -443,7 +454,7 @@ function renderRequest(panel, kind, id) {
         !showResult ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
         ['작업 메모', nl(r.work_memo), true],
         ['상태 변경', r.status_changed_at ? `${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : '-', true],
-      ])}
+      ])}`}
       ${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}
     </section>
 
@@ -473,6 +484,20 @@ function renderRequest(panel, kind, id) {
     try { await S.db.remove(meta.table, { id }); await loadTable(meta.table); toast('삭제했습니다.'); panel.close(); S.hooks.rerender(); } catch (e) { toast(errMsg(e), 'error'); }
   });
 
+  const rf = $('.req-status-form', el);
+  rf?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const st = readForm(rf).status;
+    if (!st || st === r0.status) return toast('변경된 상태가 없습니다.');
+    try {
+      await S.db.update(meta.table, { id }, { status: st });
+      await loadTable(meta.table);
+      toast(`상태를 「${st}」(으)로 변경했습니다. 담당 디자이너에게 알림이 갑니다.`);
+      rerender();
+      S.hooks.rerender();
+    } catch (err) { toast(errMsg(err), 'error'); }
+  });
+
   const wf = $('.work-form', el);
   if (wf) {
     wf.addEventListener('input', () => wf.classList.add('dirty'));
@@ -486,7 +511,7 @@ function renderRequest(panel, kind, id) {
         if ((v[c] ?? null) !== (r0[c] ?? null)) patch[c] = v[c];
       });
       if ('assignee_ids' in patch) patch.assignee_id = patch.assignee_ids[0] || null;  // 대표 담당자 (예전 데이터 호환)
-      if (patch.status && patch.status !== '완료' && !('completed_date' in patch)) patch.completed_date = null;
+      if (patch.status && patch.status !== DONE_STATUS && !('completed_date' in patch)) patch.completed_date = null;
       if (!Object.keys(patch).length) return toast('변경된 내용이 없습니다.');
       try {
         await S.db.update(meta.table, { id }, patch);

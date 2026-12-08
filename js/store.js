@@ -1,6 +1,6 @@
 // 공유 상태, 조회 헬퍼, 권한 판별
-import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL } from './constants.js?v=202612081538';
-import { today, addDays } from './ui.js?v=202612081538';
+import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612081556';
+import { today, addDays } from './ui.js?v=202612081556';
 
 export const S = {
   db: null,
@@ -156,7 +156,17 @@ export function requestBrand(r) {
   if (p) return brandName(p.brand_id);
   return r.product_brand_id ? brandName(r.product_brand_id) : '-';   // 촬영 요청 직접 입력
 }
-export function isOpen(r) { return !r.cancelled && r.status !== '완료'; }
+export const isDone = (r) => r.status === DONE_STATUS || r.status === '완료';
+export function isOpen(r) { return !r.cancelled && !isDone(r); }
+// 지금 사용자가 고를 수 있는 진행 상태 (관리자: 전체 / 디자인팀: 작업자 상태 / 요청 부서: 요청자 상태)
+export function statusChoices(kind, r) {
+  const me = role();
+  if (me === 'admin') return STATUSES;
+  const set = new Set();
+  if (me === 'design') WORKER_STATUSES.forEach((s) => set.add(s));
+  if (me === KINDS[kind].requester || (r && r.requester_id === S.me?.id)) REQUESTER_STATUSES.forEach((s) => set.add(s));
+  return STATUSES.filter((s) => set.has(s));
+}
 export function isOverdue(r) { return isOpen(r) && r.due_date && r.due_date < today(); }
 export function dueThisWeek(r) {
   if (!isOpen(r) || !r.due_date) return false;

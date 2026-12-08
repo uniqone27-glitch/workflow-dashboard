@@ -1,7 +1,7 @@
 // 목록 일괄 처리: 체크박스로 여러 건 선택 → 상태·완료일·담당자를 한 번에 변경
 // (패키지·촬영·디자인 작업 요청은 디자인팀, 협업 요청은 물류/발주팀)
-import { S, loadTable, profileName } from './store.js?v=202612081538';
-import { $, $$, esc, today, toast, errMsg, confirmBox, options } from './ui.js?v=202612081538';
+import { S, loadTable, profileName } from './store.js?v=202612081556';
+import { $, $$, esc, today, toast, errMsg, confirmBox, options } from './ui.js?v=202612081556';
 
 // 목록 화면마다 선택 상태를 따로 보관 (탭을 옮기면 초기화)
 export function bulkSelection(el, key) {
@@ -61,16 +61,17 @@ export function bindBulkBar(el, sel, { kind, table, label }) {
   if (!bar) return;
   const stSel = $('[data-bulk-status]', bar);
   const dateWrap = $('[data-bulk-date-wrap]', bar);
-  const syncDate = () => { dateWrap.hidden = stSel.value !== '완료'; };
+  const done = kind === 'collab' ? '완료' : '아카이빙완료';   // 최종 완료 상태 (이때만 완료일 입력)
+  const syncDate = () => { dateWrap.hidden = stSel.value !== done; };
   stSel.addEventListener('change', syncDate);
   syncDate();
   $('[data-bulk-clear]', bar).addEventListener('click', () => { sel.clear(); sync(el, sel); });
   $('[data-bulk-apply]', bar).addEventListener('click', async (e) => {
     const status = stSel.value || null;
     const assignee = $('[data-bulk-assignee]', bar).value || null;
-    const date = status === '완료' ? $('[data-bulk-date]', bar).value : null;
+    const date = status === done ? $('[data-bulk-date]', bar).value : null;
     if (!status && !assignee) return toast('변경할 상태나 담당자를 고르세요.', 'error');
-    if (status === '완료' && !date) return toast('완료일을 입력하세요.', 'error');
+    if (status === done && !date) return toast('완료일을 입력하세요.', 'error');
     const ids = [...sel];
     if (!ids.length) return;
     const what = [status && `상태 「${status}」${date ? ` (완료일 ${date})` : ''}`, assignee && `담당자 「${profileName(assignee)}」`].filter(Boolean).join(', ');

@@ -8,7 +8,13 @@ export const ROLES = {
   pending: '승인 대기',
 };
 
-export const STATUSES = ['요청', '작업중', '완료'];
+// 요청 진행 상태 (v1.36): 요청 부서(물류/발주·브랜드팀)와 작업자(디자인팀)가 각자 바꿀 수 있는 상태가 다름
+export const STATUSES = ['요청', '보완필요', '보완완료', '작업중', '검수필요', '수정필요', '검수완료', '아카이빙완료'];
+export const REQUESTER_STATUSES = ['요청', '보완완료', '수정필요', '검수완료'];
+export const WORKER_STATUSES = ['보완필요', '작업중', '검수필요', '아카이빙완료'];
+export const DONE_STATUS = '아카이빙완료';   // 최종 완료 (실제 완료일·완료 집계 기준)
+// 대시보드 막대·현황 집계용 3단계
+export const statusGroup = (s) => (s === '요청' ? '요청' : s === DONE_STATUS || s === '완료' ? '완료' : '진행중');
 export const PRIORITIES = ['긴급', '높음', '보통', '낮음'];
 export const PRIORITY_RANK = { 긴급: 0, 높음: 1, 보통: 2, 낮음: 3 };
 export const PRODUCT_KINDS = ['신제품', '리뉴얼', '패키지 변경'];

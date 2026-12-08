@@ -1,8 +1,8 @@
-import { S, can, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612081538';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612081556';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, optionNames } from './constants.js?v=202612081538';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612081538';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612081538';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, optionNames } from './constants.js?v=202612081556';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612081556';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612081556';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -186,7 +186,7 @@ function productPicker(selected, { required = true, brandFilter = null, manual =
 function productInfo(pid, kind) {
   const p = product(pid);
   if (!p) return '';
-  const open = requests(kind).filter((r) => r.product_id === pid && !r.cancelled && r.status !== '완료');
+  const open = requests(kind).filter((r) => r.product_id === pid && !r.cancelled && !isDone(r));
   return `
     ${open.length ? `<div class="dup-warn"><strong>이 제품에 진행 중인 ${KINDS[kind].short} 업무가 ${open.length}건 있습니다.</strong>
       <span>중복 요청인지 확인하세요. 추가 작업이 필요하면 그대로 진행해도 됩니다.</span>
