@@ -570,3 +570,5 @@ select.ss-native { display: none !important; }
 .req-status-form { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .status-pick { flex-wrap: wrap; }
 .hide-on-req[hidden] { display: none !important; }
+.show-on-supp[hidden] { display: none !important; }
+.show-on-supp { margin-top: 16px; }
