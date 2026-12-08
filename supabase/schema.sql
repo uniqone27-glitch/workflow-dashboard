@@ -262,6 +262,7 @@ create table public.design_requests (
   expected_date     date,
   work_memo         text,
   figma_url         text,
+  figma_comment_done boolean default false,        -- 보완필요 단계: Figma 내 코멘트 작성 완료 (v1.44)
   result_url        text,
   completed_date    date,
   status_changed_at timestamptz,
@@ -682,7 +683,7 @@ create trigger t90_hist   after insert or update or delete on public.shoot_reque
   execute function public.log_history('shoot', 'brand', 'design');
 
 create trigger t10_guard  before insert or update on public.design_requests for each row
-  execute function public.guard_request('brand', 'status,assignee_id,assignee_ids,expected_date,work_memo,figma_url,result_url,completed_date');
+  execute function public.guard_request('brand', 'status,assignee_id,assignee_ids,expected_date,work_memo,figma_url,figma_comment_done,result_url,completed_date');
 create trigger t15_assignees before insert or update on public.design_requests for each row execute function public.sync_assignees();
 create trigger t20_code   before insert on public.design_requests for each row execute function public.set_code('DSN', 'public.seq_design');
 create trigger t30_stamp  before insert or update on public.design_requests for each row execute function public.stamp_row();
