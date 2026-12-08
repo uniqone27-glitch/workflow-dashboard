@@ -261,7 +261,9 @@ create table public.design_requests (
   assignee_ids      uuid[] not null default '{}',   -- 담당자 여러 명 (assignee_id = 첫 번째)
   expected_date     date,
   work_memo         text,
-  figma_url         text,
+  figma_url         text,                          -- 기획안 Figma URL (요청~작업중)
+  result_figma_url  text,                          -- 결과물 Figma URL (검수필요~검수완료, v1.48)
+  share_path        text,                          -- 공유파일 경로 (아카이빙완료, v1.48)
   figma_comment_done boolean default false,        -- 보완필요 단계: Figma 내 코멘트 작성 완료 (v1.44)
   revision_comment_done boolean default false,     -- 수정필요 단계: Figma 내 코멘트 작성 완료 (v1.45)
   result_url        text,
@@ -685,7 +687,7 @@ create trigger t90_hist   after insert or update or delete on public.shoot_reque
   execute function public.log_history('shoot', 'brand', 'design');
 
 create trigger t10_guard  before insert or update on public.design_requests for each row
-  execute function public.guard_request('brand', 'status,assignee_id,assignee_ids,expected_date,work_memo,figma_url,figma_comment_done,revision_comment_done,result_url,completed_date');
+  execute function public.guard_request('brand', 'status,assignee_id,assignee_ids,expected_date,work_memo,figma_url,result_figma_url,share_path,figma_comment_done,revision_comment_done,result_url,completed_date');
 create trigger t15_assignees before insert or update on public.design_requests for each row execute function public.sync_assignees();
 create trigger t20_code   before insert on public.design_requests for each row execute function public.set_code('DSN', 'public.seq_design');
 create trigger t30_stamp  before insert or update on public.design_requests for each row execute function public.stamp_row();
