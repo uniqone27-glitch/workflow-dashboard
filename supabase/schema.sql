@@ -263,6 +263,7 @@ create table public.design_requests (
   work_memo         text,
   figma_url         text,
   figma_comment_done boolean default false,        -- 보완필요 단계: Figma 내 코멘트 작성 완료 (v1.44)
+  revision_comment_done boolean default false,     -- 수정필요 단계: Figma 내 코멘트 작성 완료 (v1.45)
   result_url        text,
   completed_date    date,
   status_changed_at timestamptz,
@@ -447,7 +448,8 @@ begin
     return new;
   elsif r = tg_argv[0] then
     -- 요청 부서: 진행 상태는 요청자 상태로만 변경 가능, 나머지 처리 항목은 디자인팀 전용 (v1.36)
-    bad := array(select unnest(changed) intersect select unnest(work_cols) except select 'status');
+    -- 수정필요 단계의 Figma 코멘트 작성 완료 체크는 요청 부서도 가능 (v1.45)
+    bad := array(select unnest(changed) intersect select unnest(work_cols) except select unnest(array['status','revision_comment_done']));
     if cardinality(bad) > 0 then
       raise exception '담당자·일정·결과물은 디자인팀만 변경할 수 있습니다. (수정 불가 항목: %)', array_to_string(bad, ', ');
     end if;
@@ -683,7 +685,7 @@ create trigger t90_hist   after insert or update or delete on public.shoot_reque
   execute function public.log_history('shoot', 'brand', 'design');
 
 create trigger t10_guard  before insert or update on public.design_requests for each row
-  execute function public.guard_request('brand', 'status,assignee_id,assignee_ids,expected_date,work_memo,figma_url,figma_comment_done,result_url,completed_date');
+  execute function public.guard_request('brand', 'status,assignee_id,assignee_ids,expected_date,work_memo,figma_url,figma_comment_done,revision_comment_done,result_url,completed_date');
 create trigger t15_assignees before insert or update on public.design_requests for each row execute function public.sync_assignees();
 create trigger t20_code   before insert on public.design_requests for each row execute function public.set_code('DSN', 'public.seq_design');
 create trigger t30_stamp  before insert or update on public.design_requests for each row execute function public.stamp_row();
