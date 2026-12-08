@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081556';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081556';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081556';
-import { openRequestForm, openProductForm } from './forms.js?v=202612081556';
-import { launchSummary, progCell, histText } from './views.js?v=202612081556';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081657';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081657';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081657';
+import { openRequestForm, openProductForm } from './forms.js?v=202612081657';
+import { launchSummary, progCell, histText } from './views.js?v=202612081657';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -355,6 +355,8 @@ function renderRequest(panel, kind, id) {
   // 진행 상태: 팀마다 바꿀 수 있는 상태만 보임 (요청 부서: 요청·보완완료·수정필요·검수완료 / 디자인팀: 보완필요·작업중·검수필요·아카이빙완료)
   const choices = r.cancelled ? [] : statusChoices(kind, r);
   const reqStatusOk = !workable && choices.length > 0;
+  // 「요청」 단계에서는 예상·실제 완료일, 결과물, 작업 메모, 완료 파일을 숨김 (v1.37)
+  const reqStage = r.status === '요청';
   const rerender = () => { const t = el.scrollTop; renderRequest(panel, kind, id); el.scrollTop = t; };
 
   const reqRows = {
@@ -434,11 +436,11 @@ function renderRequest(panel, kind, id) {
         <div class="form-grid">
           <div class="field wide"><span>${kind === 'shoot' ? '담당자' : '담당 디자이너'} <small class="muted">여러 명 선택 가능 · 선택하지 않으면 미배정</small></span>${assigneePick(r)}</div>
           ${kind === 'shoot' ? `<label class="field"><span>촬영 예정일</span><input class="input" type="date" name="scheduled_date" value="${esc(r.scheduled_date || '')}"></label>` : ''}
-          <label class="field"><span>예상 완료일</span><input class="input" type="date" name="expected_date" value="${esc(r.expected_date || '')}"></label>
-          <label class="field"><span>실제 완료일</span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}"><small class="muted">완료 처리 시 자동 입력</small></label>
+          <label class="field hide-on-req"><span>예상 완료일</span><input class="input" type="date" name="expected_date" value="${esc(r.expected_date || '')}"></label>
+          <label class="field hide-on-req"><span>실제 완료일</span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}"><small class="muted">완료 처리 시 자동 입력</small></label>
           ${urlCol ? `<label class="field wide"><span>${urlCol[1]}</span><input class="input" name="${urlCol[0]}" value="${esc(r[urlCol[0]] || '')}" placeholder="https://"></label>` : ''}
-          ${showResult ? `<label class="field wide"><span>${resultLabel}</span><input class="input" name="result_url" value="${esc(r.result_url || '')}" ${pathResult ? '' : 'placeholder="https://"'}></label>` : ''}
-          <label class="field wide"><span>${kind === 'shoot' ? '촬영 진행 메모' : '작업 메모'}</span><textarea class="input" name="work_memo" rows="3">${esc(r.work_memo || '')}</textarea></label>
+          ${showResult ? `<label class="field wide hide-on-req"><span>${resultLabel}</span><input class="input" name="result_url" value="${esc(r.result_url || '')}" ${pathResult ? '' : 'placeholder="https://"'}></label>` : ''}
+          <label class="field wide hide-on-req"><span>${kind === 'shoot' ? '촬영 진행 메모' : '작업 메모'}</span><textarea class="input" name="work_memo" rows="3">${esc(r.work_memo || '')}</textarea></label>
         </div>
         <div class="row"><span class="muted small">${r.status_changed_at ? `상태 변경: ${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : ''}</span><div class="grow"></div><button class="btn btn-primary">처리 내용 저장</button></div>
       </form>` : `${reqStatusOk ? `
@@ -449,13 +451,13 @@ function renderRequest(panel, kind, id) {
         ['담당자', assigneesOf(r).length ? esc(assigneeNames(r)) : '<span class="muted">미배정</span>'],
         ['진행 상태', statusPill(r.status, r.cancelled)],
         kind === 'shoot' ? ['촬영 예정일', fmtDate(r.scheduled_date)] : null,
-        ['예상 완료일', fmtDate(r.expected_date)], ['실제 완료일', fmtDate(r.completed_date)],
+        reqStage ? null : ['예상 완료일', fmtDate(r.expected_date)], reqStage ? null : ['실제 완료일', fmtDate(r.completed_date)],
         urlCol ? [urlCol[1], linkify(r[urlCol[0]]), true] : null,
-        !showResult ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
-        ['작업 메모', nl(r.work_memo), true],
+        !showResult || reqStage ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
+        reqStage ? null : ['작업 메모', nl(r.work_memo), true],
         ['상태 변경', r.status_changed_at ? `${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : '-', true],
       ])}`}
-      ${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}
+      <div class="hide-on-req" ${reqStage ? 'hidden' : ''}>${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}</div>
     </section>
 
     ${kind === 'shoot' ? `<section class="section"><h3>연결된 디자인 작업</h3>
@@ -499,6 +501,13 @@ function renderRequest(panel, kind, id) {
   });
 
   const wf = $('.work-form', el);
+  // 작업 현황에서 「요청」을 고르면 해당 항목 숨김, 다른 상태를 고르면 다시 표시
+  const syncReqStage = () => {
+    const st = (wf && $('[name=status]:checked', wf)?.value) || r.status;
+    $$('.section.work .hide-on-req', el).forEach((x) => { x.hidden = st === '요청'; });
+  };
+  syncReqStage();
+  wf?.addEventListener('change', (e) => { if (e.target.name === 'status') syncReqStage(); });
   if (wf) {
     wf.addEventListener('input', () => wf.classList.add('dirty'));
     wf.addEventListener('submit', async (e) => {
@@ -680,7 +689,7 @@ function renderProduct(panel, pid) {
 // 담당자 다중 선택 (체크 칩). 퇴사 등으로 목록에 없는 기존 담당자도 표시
 function assigneePick(r) {
   const cur = assigneesOf(r);
-  const list = designers().map((d) => [d.id, d.name]);
+  const list = designers().filter((d) => d.role === 'design').map((d) => [d.id, d.name]);
   cur.filter((id) => !list.some(([x]) => x === id)).forEach((id) => list.push([id, profileName(id)]));
   return `<div class="checks assignee-pick">${list.map(([id, name]) => `
     <label class="check"><input type="checkbox" data-multi name="assignee_ids" value="${esc(id)}" ${cur.includes(id) ? 'checked' : ''}><span>${esc(name)}</span></label>`).join('')}</div>`;
