@@ -176,7 +176,7 @@ create table public.package_requests (
   cancelled         boolean not null default false,
   cancel_reason     text,
   -- 디자인팀 처리 항목
-  status            text not null default '요청' check (status in ('요청','작업중','완료')),
+  status            text not null default '요청' check (status in ('요청','보완필요','보완완료','작업중','검수필요','수정필요','검수완료','아카이빙완료')),
   assignee_id       uuid references public.profiles(id),
   assignee_ids      uuid[] not null default '{}',   -- 담당자 여러 명 (assignee_id = 첫 번째)
   expected_date     date,
@@ -219,7 +219,7 @@ create table public.shoot_requests (
   cancelled          boolean not null default false,
   cancel_reason      text,
   -- 디자인팀 처리 항목
-  status             text not null default '요청' check (status in ('요청','작업중','완료')),
+  status             text not null default '요청' check (status in ('요청','보완필요','보완완료','작업중','검수필요','수정필요','검수완료','아카이빙완료')),
   assignee_id        uuid references public.profiles(id),
   assignee_ids       uuid[] not null default '{}',
   scheduled_date     date,
@@ -256,7 +256,7 @@ create table public.design_requests (
   cancelled         boolean not null default false,
   cancel_reason     text,
   -- 디자인팀 처리 항목
-  status            text not null default '요청' check (status in ('요청','작업중','완료')),
+  status            text not null default '요청' check (status in ('요청','보완필요','보완완료','작업중','검수필요','수정필요','검수완료','아카이빙완료')),
   assignee_id       uuid references public.profiles(id),
   assignee_ids      uuid[] not null default '{}',   -- 담당자 여러 명 (assignee_id = 첫 번째)
   expected_date     date,
@@ -385,9 +385,9 @@ begin
   if tg_op = 'INSERT' or new.status is distinct from old.status then
     new.status_changed_at := now();
     new.status_changed_by := coalesce(auth.uid(), new.status_changed_by);
-    if new.status = '완료' and new.completed_date is null then
+    if new.status = '아카이빙완료' and new.completed_date is null then
       new.completed_date := (now() at time zone 'Asia/Seoul')::date;
-    elsif new.status <> '완료' then
+    elsif new.status <> '아카이빙완료' then
       new.completed_date := null;
     end if;
   end if;
@@ -439,11 +439,19 @@ begin
     if cardinality(bad) > 0 then
       raise exception '디자인팀은 담당자·진행 상태·일정·결과물·작업 메모만 수정할 수 있습니다. (수정 불가 항목: %)', array_to_string(bad, ', ');
     end if;
+    -- 작업자(디자인팀) 상태만 선택 가능 (v1.36)
+    if 'status' = any(changed) and new.status not in ('보완필요','작업중','검수필요','아카이빙완료') then
+      raise exception '디자인팀은 진행 상태를 보완필요·작업중·검수필요·아카이빙완료로만 바꿀 수 있습니다.';
+    end if;
     return new;
   elsif r = tg_argv[0] then
-    bad := array(select unnest(changed) intersect select unnest(work_cols));
+    -- 요청 부서: 진행 상태는 요청자 상태로만 변경 가능, 나머지 처리 항목은 디자인팀 전용 (v1.36)
+    bad := array(select unnest(changed) intersect select unnest(work_cols) except select 'status');
     if cardinality(bad) > 0 then
-      raise exception '담당자와 진행 상태는 디자인팀만 변경할 수 있습니다. (수정 불가 항목: %)', array_to_string(bad, ', ');
+      raise exception '담당자·일정·결과물은 디자인팀만 변경할 수 있습니다. (수정 불가 항목: %)', array_to_string(bad, ', ');
+    end if;
+    if 'status' = any(changed) and new.status not in ('요청','보완완료','수정필요','검수완료') then
+      raise exception '요청 부서는 진행 상태를 요청·보완완료·수정필요·검수완료로만 바꿀 수 있습니다.';
     end if;
     return new;
   end if;
@@ -532,10 +540,22 @@ begin
   else
     -- 일괄 완료(bulk_complete_shoot) 중에는 건별 상태 알림 생략 (요약 알림 1건만)
     if diff ? 'status' and coalesce(current_setting('app.bulk', true), '') <> 'on' then
-      insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
-      values (req_role, ent, rid,
-              case when n->>'status' = '완료' then title || ' 완료' else title || ' 상태 변경: ' || (n->>'status') end,
-              label, auth.uid());
+      if n->>'status' in ('요청','보완완료','수정필요','검수완료') then
+        -- 요청 부서가 바꾼 상태 → 담당 디자이너 (미배정이면 디자인팀 전체)
+        if jsonb_array_length(coalesce(n->'assignee_ids', '[]'::jsonb)) > 0 then
+          insert into public.notifications (target_user, entity_type, entity_id, title, body, actor_id)
+          select x::uuid, ent, rid, title || ' 상태 변경: ' || (n->>'status'), label, auth.uid()
+            from jsonb_array_elements_text(n->'assignee_ids') x;
+        else
+          insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
+          values ('design', ent, rid, title || ' 상태 변경: ' || (n->>'status'), label, auth.uid());
+        end if;
+      else
+        insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
+        values (req_role, ent, rid,
+                case when n->>'status' = '아카이빙완료' then title || ' 완료' else title || ' 상태 변경: ' || (n->>'status') end,
+                label, auth.uid());
+      end if;
     end if;
     -- 담당자(여러 명): 새로 추가된 담당자에게만 알림 (일괄 처리 중에는 요약 알림 1건)
     if diff ? 'assignee_ids' and coalesce(current_setting('app.bulk', true), '') <> 'on' then
@@ -1202,7 +1222,7 @@ $$;
 -- ---------------------------------------------------------------------
 -- 요청 일괄 완료 (v1.30 촬영 → v1.31 전체)
 -- 일괄 처리: p_kind = package | shoot | design (디자인팀) / collab (물류/발주팀)
---   p_status·p_assignee 가 null 이면 그 항목은 변경 안 함, 완료일은 상태가 '완료'일 때만
+--   p_status·p_assignee 가 null 이면 그 항목은 변경 안 함, 완료일은 최종 완료(요청: 아카이빙완료 / 협업: 완료)일 때만
 --   건별 알림 대신 요약 알림 (상태: 요청 부서 또는 협업 요청자별 1건, 담당자: 지정된 사람 1건)
 create or replace function public.bulk_update(p_kind text, p_ids uuid[], p_status text, p_date date, p_assignee uuid) returns integer
 language plpgsql security definer set search_path = public as $$
@@ -1219,12 +1239,13 @@ declare
   tgt    text;
   stx    text;
   dtx    text;
-  cond_s text := '($2::text is not null and (t.status is distinct from $2 or ($2 = ''완료'' and t.completed_date is distinct from $3)))';
+  done   text := case when p_kind = 'collab' then '완료' else '아카이빙완료' end;   -- 최종 완료 상태
+  cond_s text := '($2::text is not null and (t.status is distinct from $2 or ($2 = $5 and t.completed_date is distinct from $3)))';
   cond_a text := '($4::uuid is not null and t.assignee_ids is distinct from array[$4]::uuid[])';
 begin
   if p_status is null and p_assignee is null then raise exception '변경할 상태나 담당자를 고르세요.'; end if;
-  if p_status = '완료' and p_date is null then raise exception '완료일을 입력하세요.'; end if;
-  if p_status <> '완료' then p_date := null; end if;
+  if p_status = done and p_date is null then raise exception '완료일을 입력하세요.'; end if;
+  if p_status is distinct from done then p_date := null; end if;
   if p_kind = 'collab' then
     if public.my_role() not in ('admin','logistics') then
       raise exception '권한이 없습니다: 협업 요청 일괄 처리는 물류/발주팀만 할 수 있습니다.';
@@ -1238,7 +1259,10 @@ begin
     if public.my_role() not in ('admin','design') then
       raise exception '권한이 없습니다: 일괄 처리는 디자인팀만 할 수 있습니다.';
     end if;
-    if p_status is not null and p_status not in ('요청','작업중','완료') then raise exception '알 수 없는 상태입니다: %', p_status; end if;
+    if p_status is not null and p_status not in ('요청','보완필요','보완완료','작업중','검수필요','수정필요','검수완료','아카이빙완료') then raise exception '알 수 없는 상태입니다: %', p_status; end if;
+    if p_status is not null and public.my_role() = 'design' and p_status not in ('보완필요','작업중','검수필요','아카이빙완료') then
+      raise exception '디자인팀은 진행 상태를 보완필요·작업중·검수필요·아카이빙완료로만 바꿀 수 있습니다.';
+    end if;
     if p_assignee is not null and not exists (select 1 from public.profiles where id = p_assignee and role in ('design','admin')) then
       raise exception '담당자는 디자인팀 구성원만 지정할 수 있습니다.';
     end if;
@@ -1248,7 +1272,7 @@ begin
   else
     raise exception '알 수 없는 업무입니다: %', p_kind;
   end if;
-  stx := case when p_status = '완료' then '완료' else '상태 변경: ' || p_status end;
+  stx := case when p_status = done then '완료' else '상태 변경: ' || p_status end;
   dtx := case when p_date is not null then '완료일 ' || to_char(p_date, 'YYYY-MM-DD') || ' · ' else '' end;
 
   -- 요약 알림 대상 집계 (변경 전 값 기준)
@@ -1272,11 +1296,11 @@ begin
   perform set_config('app.bulk', 'on', true);
   execute format('update public.%I t set
                     status = coalesce($2, t.status),
-                    completed_date = case when $2 = ''완료'' then $3 else t.completed_date end,
+                    completed_date = case when $2 = $5 then $3 else t.completed_date end,
                     assignee_ids = case when $4::uuid is null then t.assignee_ids else array[$4]::uuid[] end
                   where id = any($1) %s and (%s or %s)',
                  tbl, case when tbl = 'collab_requests' then '' else 'and not cancelled' end, cond_s, cond_a)
-    using p_ids, p_status, p_date, p_assignee;
+    using p_ids, p_status, p_date, p_assignee, done;
   get diagnostics n = row_count;
   perform set_config('app.bulk', 'off', true);
 
@@ -1298,7 +1322,7 @@ grant execute on function public.bulk_update(text, uuid[], text, date, uuid) to 
 -- (v1.30·v1.31 호환) 일괄 완료
 create or replace function public.bulk_complete(p_kind text, p_ids uuid[], p_date date) returns integer
 language sql security definer set search_path = public as $$
-  select public.bulk_update(p_kind, p_ids, '완료', p_date, null)
+  select public.bulk_update(p_kind, p_ids, case when p_kind = 'collab' then '완료' else '아카이빙완료' end, p_date, null)
 $$;
 revoke all on function public.bulk_complete(text, uuid[], date) from public, anon;
 grant execute on function public.bulk_complete(text, uuid[], date) to authenticated;
