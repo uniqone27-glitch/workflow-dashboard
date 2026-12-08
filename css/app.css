@@ -85,6 +85,9 @@ legend + * { clear: both; }
 .pill-req { color: var(--req); background: var(--req-soft); }
 .pill-wip { color: var(--wip); background: var(--wip-soft); }
 .pill-done { color: var(--done); background: var(--done-soft); }
+.pill-warn { color: var(--danger); background: var(--danger-soft); }
+.pill-check { color: var(--accent); background: var(--accent-soft); }
+.pill-ok { color: #0a7a6b; background: #e3f5f2; }
 .pill-cancel { color: var(--text-3); background: #f0f0f2; }
 .prio { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pr-urgent { color: var(--danger); } .pr-high { color: var(--warn); } .pr-mid { color: var(--text-2); } .pr-low { color: var(--text-3); }
@@ -560,3 +563,9 @@ select.ss-native { display: none !important; }
   .cal-cell { min-height: 80px; padding: 3px; }
   .cal-item small { display: none; }
 }
+
+/* v1.36 진행 상태 8단계 */
+#status-seg { flex-wrap: wrap; }
+.status-now { margin: -2px 0 10px; }
+.req-status-form { display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.status-pick { flex-wrap: wrap; }
