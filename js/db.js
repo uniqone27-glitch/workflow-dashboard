@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612082014';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612082021';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -140,7 +140,7 @@ export function demoBackend() {
   const WORK = {
     package_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'work_url', 'result_url', 'completed_date'],
     shoot_requests: ['status', 'assignee_id', 'assignee_ids', 'scheduled_date', 'expected_date', 'work_memo', 'result_url', 'completed_date'],
-    design_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'figma_url', 'figma_comment_done', 'revision_comment_done', 'result_url', 'completed_date'],
+    design_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'figma_url', 'result_figma_url', 'share_path', 'figma_comment_done', 'revision_comment_done', 'result_url', 'completed_date'],
   };
   const WRITE = {
     products: ['admin', 'logistics'], launch_readiness: ['admin', 'brand'], brands: ['admin', 'logistics', 'brand'],

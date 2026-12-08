@@ -1,14 +1,14 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612082014';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612082014';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612082014';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612082014';
-import { openDetail, openProduct } from './detail.js?v=202612082014';
-import { devReqView } from './devreq.js?v=202612082014';
-import { collabView } from './collab.js?v=202612082014';
-import { calendarView } from './calendar.js?v=202612082014';
-import { PATCH_NOTES } from './patchnotes.js?v=202612082014';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612082014';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612082021';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612082021';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612082021';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612082021';
+import { openDetail, openProduct } from './detail.js?v=202612082021';
+import { devReqView } from './devreq.js?v=202612082021';
+import { collabView } from './collab.js?v=202612082021';
+import { calendarView } from './calendar.js?v=202612082021';
+import { PATCH_NOTES } from './patchnotes.js?v=202612082021';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612082021';
 
 export const ROUTES = [
   { name: 'dashboard', no: '01', label: '통합 대시보드' },
