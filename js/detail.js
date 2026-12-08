@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081837';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081837';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081837';
-import { openRequestForm, openProductForm } from './forms.js?v=202612081837';
-import { launchSummary, progCell, histText } from './views.js?v=202612081837';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612081944';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612081944';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612081944';
+import { openRequestForm, openProductForm } from './forms.js?v=202612081944';
+import { launchSummary, progCell, histText } from './views.js?v=202612081944';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -54,7 +54,7 @@ const FIGMA_REQ_LABEL = '기획안 Figma URL';
 const PLAN_STAGES = ['요청', '보완필요', '보완완료'];
 // 보완완료 단계: 요청 부서가 보완 자료를 바로 올릴 수 있도록 「파일 추가」 표시 (v1.40)
 const SUPPLEMENT_STAGE = '보완완료';
-// 작업중 단계: 실제 완료일 · 작업 메모 · 완료 파일 숨김, Figma 항목은 「기획안 Figma URL」 (v1.41)
+// 작업중 단계: 실제 완료일 · 결과물 URL · 작업 메모 · 완료 파일 숨김, Figma 항목은 「기획안 Figma URL」 (v1.41)
 const WIP_STAGE = '작업중';
 const FIGMA_REQ_STAGES = [...PLAN_STAGES, WIP_STAGE];
 const statusPick = (choices, cur) => `<div class="status-pick">${choices.map((s) => `<label><input type="radio" name="status" value="${s}" ${cur === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
@@ -450,7 +450,7 @@ function renderRequest(panel, kind, id) {
           <label class="field hide-on-req"><span>예상 완료일</span><input class="input" type="date" name="expected_date" value="${esc(r.expected_date || '')}"></label>
           <label class="field hide-on-req hide-on-wip"><span>실제 완료일</span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}"><small class="muted">완료 처리 시 자동 입력</small></label>
           ${urlCol ? `<label class="field wide"><span data-figma-label>${figmaReq ? FIGMA_REQ_LABEL : urlCol[1]}</span><input class="input" name="${urlCol[0]}" value="${esc(r[urlCol[0]] || '')}" placeholder="https://"></label>` : ''}
-          ${showResult ? `<label class="field wide hide-on-req"><span>${resultLabel}</span><input class="input" name="result_url" value="${esc(r.result_url || '')}" ${pathResult ? '' : 'placeholder="https://"'}></label>` : ''}
+          ${showResult ? `<label class="field wide hide-on-req hide-on-wip"><span>${resultLabel}</span><input class="input" name="result_url" value="${esc(r.result_url || '')}" ${pathResult ? '' : 'placeholder="https://"'}></label>` : ''}
           <label class="field wide hide-on-req hide-on-wip"><span>${kind === 'shoot' ? '촬영 진행 메모' : '작업 메모'}</span><textarea class="input" name="work_memo" rows="3">${esc(r.work_memo || '')}</textarea></label>
         </div>
         <div class="row"><span class="muted small">${r.status_changed_at ? `상태 변경: ${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : ''}</span><div class="grow"></div><button class="btn btn-primary">처리 내용 저장</button></div>
@@ -464,7 +464,7 @@ function renderRequest(panel, kind, id) {
         kind === 'shoot' ? ['촬영 예정일', fmtDate(r.scheduled_date)] : null,
         reqStage ? null : ['예상 완료일', fmtDate(r.expected_date)], reqStage || wipStage ? null : ['실제 완료일', fmtDate(r.completed_date)],
         urlCol ? [figmaReq ? FIGMA_REQ_LABEL : urlCol[1], linkify(r[urlCol[0]]), true] : null,
-        !showResult || reqStage ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
+        !showResult || reqStage || wipStage ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
         reqStage || wipStage ? null : ['작업 메모', nl(r.work_memo), true],
         ['상태 변경', r.status_changed_at ? `${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : '-', true],
       ])}`}
