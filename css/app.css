@@ -574,3 +574,4 @@ select.ss-native { display: none !important; }
 .show-on-supp { margin-top: 16px; }
 .show-on-fix[hidden] { display: none !important; }
 .show-on-rev[hidden] { display: none !important; }
+[data-url-stages][hidden] { display: none !important; }
