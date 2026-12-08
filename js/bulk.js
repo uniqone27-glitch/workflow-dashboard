@@ -1,7 +1,7 @@
 // 목록 일괄 처리: 체크박스로 여러 건 선택 → 상태·완료일·담당자를 한 번에 변경
 // (패키지·촬영·디자인 작업 요청은 디자인팀, 협업 요청은 물류/발주팀)
-import { S, loadTable, profileName } from './store.js?v=202612081947';
-import { $, $$, esc, today, toast, errMsg, confirmBox, options } from './ui.js?v=202612081947';
+import { S, loadTable, profileName } from './store.js?v=202612081952';
+import { $, $$, esc, today, toast, errMsg, confirmBox, options } from './ui.js?v=202612081952';
 
 // 목록 화면마다 선택 상태를 따로 보관 (탭을 옮기면 초기화)
 export function bulkSelection(el, key) {

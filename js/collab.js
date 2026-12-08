@@ -1,9 +1,9 @@
 // 02 협업 요청: 촬영·기타 업무를 위해 물류/발주팀 구성원에게 시간 협업을 요청
-import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612081947';
-import { ROLES } from './constants.js?v=202612081947';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable, today } from './ui.js?v=202612081947';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612081947';
-import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612081947';
+import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612081952';
+import { ROLES } from './constants.js?v=202612081952';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable, today } from './ui.js?v=202612081952';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612081952';
+import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612081952';
 
 export const COLLAB_PURPOSES = ['촬영 지원', '제품 세팅·이동', '입고·검수 지원', '샘플 확인', '기타'];
 export const COLLAB_STATUSES = ['요청', '수락', '완료', '반려'];
