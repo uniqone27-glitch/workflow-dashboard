@@ -645,3 +645,22 @@ select.ss-native { display: none !important; }
 
 .bulk-bar [hidden] { display: none !important; }   /* 완료일: 최종 완료 상태를 고를 때만 표시 */
 .shoot-hide-wip[hidden] { display: none; }
+
+/* v1.56 공지사항: 탭별 메뉴얼 (할 일 두 줄 · 요청서 모양 · 버튼 모양) */
+.nt-top { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+.nt-top .nt-who { margin-left: 0; }
+.nt-top .nt-when { margin: 0; }
+.nt-lanes { display: grid; gap: 10px; }
+.nt-lane { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fff; }
+.nt-lane-head { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.nt-form { border: 1px solid #d9dde5; border-radius: 14px; padding: 12px 14px; background: #f7f8fa; }
+.nt-form-head { font-weight: 700; font-size: 13.5px; margin-bottom: 10px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nt-form-head small { font-weight: 400; color: var(--muted, #6e6e73); font-size: 12px; }
+.nt-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.nt-field { background: #fff; border: 1px solid #e3e5ea; border-radius: 10px; padding: 8px 10px; }
+.nt-field.must { border-color: #f0a96b; background: #fffaf3; }
+.nt-field b { display: block; font-size: 12.5px; } .nt-field small { display: block; font-size: 11.5px; color: var(--muted, #6e6e73); margin-top: 2px; line-height: 1.4; }
+.nt-form .req, .nt-field .req { color: #d93a3a; font-style: normal; }
+.nt-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.nt-btn { font-size: 12px; padding: 5px 10px; border-radius: 980px; border: 1px solid #d9dde5; background: #fff; }
+.nt-btn.pri { background: #0071e3; border-color: #0071e3; color: #fff; }
