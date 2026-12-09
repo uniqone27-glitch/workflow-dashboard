@@ -1,15 +1,15 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612091011';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612091011';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612091011';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612091011';
-import { openDetail, openProduct } from './detail.js?v=202612091011';
-import { devReqView } from './devreq.js?v=202612091011';
-import { collabView } from './collab.js?v=202612091011';
-import { noticeView } from './notice.js?v=202612091011';
-import { calendarView } from './calendar.js?v=202612091011';
-import { PATCH_NOTES } from './patchnotes.js?v=202612091011';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612091011';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612091031';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612091031';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612091031';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612091031';
+import { openDetail, openProduct } from './detail.js?v=202612091031';
+import { devReqView } from './devreq.js?v=202612091031';
+import { collabView } from './collab.js?v=202612091031';
+import { noticeView } from './notice.js?v=202612091031';
+import { calendarView } from './calendar.js?v=202612091031';
+import { PATCH_NOTES } from './patchnotes.js?v=202612091031';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612091031';
 
 export const ROUTES = [
   { name: 'notice', no: '00', label: '공지사항' },
@@ -193,7 +193,7 @@ function requestView(route, el) {
       <label class="check"><input type="checkbox" id="show-cancel" ${f.cancelled ? 'checked' : ''}><span>취소 포함</span></label>
       <button class="btn-link" id="reset">필터 초기화</button>
     </div>
-    ${bulk ? bulkBar({ statuses: can.admin() ? STATUSES : WORKER_STATUSES, people: designers().filter((d) => d.role === 'design').map((d) => [d.id, d.name]) }) : ''}
+    ${bulk ? bulkBar({ statuses: (can.admin() ? STATUSES : WORKER_STATUSES).filter((s) => kindStatuses(kind).includes(s)), people: designers().filter((d) => d.role === 'design').map((d) => [d.id, d.name]) }) : ''}
     <div class="card table-card"><div id="results"></div></div>`;
 
   const filtered = () => {
@@ -232,7 +232,7 @@ function requestView(route, el) {
     const base = filtered();
     // 상태 탭 카운트는 상태 조건만 빼고 계산
     const st = f.status; f.status = ''; const noStatus = filtered(); f.status = st;
-    $('#status-seg', el).innerHTML = [['', '전체'], ...STATUSES.map((s) => [s, s])].map(([v, l]) => `
+    $('#status-seg', el).innerHTML = [['', '전체'], ...kindStatuses(kind).map((s) => [s, s])].map(([v, l]) => `
       <button class="${f.status === v ? 'on' : ''}" data-status="${v}">${l} <em>${noStatus.filter((r) => !v || r.status === v).length}</em></button>`).join('');
     $$('[data-status]', el).forEach((b) => b.addEventListener('click', () => { f.status = b.dataset.status; update(); }));
     $('#results', el).innerHTML = base.length ? requestTable(base, !kind, kind, sel) : '<p class="empty big">조건에 맞는 업무가 없습니다.</p>';

@@ -12,6 +12,9 @@ export const ROLES = {
 export const STATUSES = ['요청', '보완필요', '보완완료', '작업중', '검수필요', '수정필요', '검수완료', '아카이빙완료'];
 export const REQUESTER_STATUSES = ['요청', '보완완료', '수정필요', '검수완료'];
 export const WORKER_STATUSES = ['보완필요', '작업중', '검수필요', '아카이빙완료'];
+// 촬영 요청은 요청 → 작업중 → 아카이빙완료 3단계만 사용 (v1.52)
+export const SHOOT_STATUSES = ['요청', '작업중', '아카이빙완료'];
+export const kindStatuses = (kind) => (kind === 'shoot' ? SHOOT_STATUSES : STATUSES);
 export const DONE_STATUS = '아카이빙완료';   // 최종 완료 (실제 완료일·완료 집계 기준)
 // 대시보드 막대·현황 집계용 3단계
 export const statusGroup = (s) => (s === '요청' ? '요청' : s === DONE_STATUS || s === '완료' ? '완료' : '진행중');

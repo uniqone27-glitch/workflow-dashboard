@@ -1,6 +1,6 @@
 // 공유 상태, 조회 헬퍼, 권한 판별
-import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612091011';
-import { today, addDays } from './ui.js?v=202612091011';
+import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses } from './constants.js?v=202612091031';
+import { today, addDays } from './ui.js?v=202612091031';
 
 export const S = {
   db: null,
@@ -161,11 +161,12 @@ export function isOpen(r) { return !r.cancelled && !isDone(r); }
 // 지금 사용자가 고를 수 있는 진행 상태 (관리자: 전체 / 디자인팀: 작업자 상태 / 요청 부서: 요청자 상태)
 export function statusChoices(kind, r) {
   const me = role();
-  if (me === 'admin') return STATUSES;
+  const all = kindStatuses(kind);
+  if (me === 'admin') return all;
   const set = new Set();
   if (me === 'design') WORKER_STATUSES.forEach((s) => set.add(s));
   if (me === KINDS[kind].requester || (r && r.requester_id === S.me?.id)) REQUESTER_STATUSES.forEach((s) => set.add(s));
-  return STATUSES.filter((s) => set.has(s));
+  return all.filter((s) => set.has(s));
 }
 export function isOverdue(r) { return isOpen(r) && r.due_date && r.due_date < today(); }
 export function dueThisWeek(r) {

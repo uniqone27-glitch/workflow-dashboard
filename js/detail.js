@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612091011';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612091011';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612091011';
-import { openRequestForm, openProductForm } from './forms.js?v=202612091011';
-import { launchSummary, progCell, histText } from './views.js?v=202612091011';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612091031';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612091031';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612091031';
+import { openRequestForm, openProductForm } from './forms.js?v=202612091031';
+import { launchSummary, progCell, histText } from './views.js?v=202612091031';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -470,7 +470,7 @@ function renderRequest(panel, kind, id) {
       <form class="work-form">
         ${statusPick(choices, r.status)}
         <div class="form-grid">
-          <div class="field wide"><span>${kind === 'shoot' ? '담당자' : '담당 디자이너'} <small class="muted">여러 명 선택 가능 · 선택하지 않으면 미배정</small></span>${assigneePick(r)}</div>
+          <div class="field wide"><span>${kind === 'shoot' ? '담당자' : '담당 디자이너'} <small class="muted">여러 명 선택 가능 · 선택하지 않으면 미배정</small></span>${assigneePick(r, kind)}</div>
           ${kind === 'shoot' ? `<label class="field"><span>촬영 예정일</span><input class="input" type="date" name="scheduled_date" value="${esc(r.scheduled_date || '')}"></label>` : ''}
           <label class="field hide-on-req hide-on-arch"><span>예상 완료일</span><input class="input" type="date" name="expected_date" value="${esc(r.expected_date || '')}"></label>
           <label class="field hide-on-req hide-on-wip"><span>실제 완료일</span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}"><small class="muted">완료 처리 시 자동 입력</small></label>
@@ -744,10 +744,14 @@ function renderProduct(panel, pid) {
 }
 
 // 담당자 다중 선택 (체크 칩). 퇴사 등으로 목록에 없는 기존 담당자도 표시
-function assigneePick(r) {
+function assigneePick(r, kind) {
   const cur = assigneesOf(r);
   const list = designers().filter((d) => d.role === 'design').map((d) => [d.id, d.name]);
-  cur.filter((id) => !list.some(([x]) => x === id)).forEach((id) => list.push([id, profileName(id)]));
+  // 촬영 요청: 디자인팀 담당자만 (관리자 계정 FBG 등은 기존 배정이어도 표시하지 않음) (v1.52)
+  const shoot = kind === 'shoot';
+  cur.filter((id) => !list.some(([x]) => x === id))
+    .filter((id) => !(shoot && S.data.profiles.find((p) => p.id === id)?.role === 'admin'))
+    .forEach((id) => list.push([id, profileName(id)]));
   return `<div class="checks assignee-pick">${list.map(([id, name]) => `
     <label class="check"><input type="checkbox" data-multi name="assignee_ids" value="${esc(id)}" ${cur.includes(id) ? 'checked' : ''}><span>${esc(name)}</span></label>`).join('')}</div>`;
 }
