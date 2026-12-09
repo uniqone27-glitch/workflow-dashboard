@@ -1,11 +1,12 @@
-// 06 업무 캘린더: 디자인팀이 입력한 「예상 완료일」 기준으로 요청을 달력에 표시
-import { S, allRequests, requestTitle, designers, assigneesOf, assigneeNames, isDone } from './store.js?v=202612091048';
-import { KINDS } from './constants.js?v=202612091048';
-import { $, $$, esc, options, today } from './ui.js?v=202612091048';
-import { openDetail } from './detail.js?v=202612091048';
+// 06 업무 캘린더: 디자인팀이 입력한 「예상 완료일」 기준으로 요청을 달력에 표시 (촬영 요청은 「촬영 예정일」 기준, v1.55)
+import { S, allRequests, requestTitle, designers, assigneesOf, assigneeNames, isDone } from './store.js?v=202612091108';
+import { KINDS } from './constants.js?v=202612091108';
+import { $, $$, esc, options, today } from './ui.js?v=202612091108';
+import { openDetail } from './detail.js?v=202612091108';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (n) => String(n).padStart(2, '0');
+const calDate = (r) => (r._kind === 'shoot' ? r.scheduled_date : r.expected_date);
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export function calendarView(route, el) {
@@ -13,7 +14,7 @@ export function calendarView(route, el) {
   // 화면을 다시 그려도 보던 달·필터 유지
   const st = (el._cal ||= { y: now.getFullYear(), m: now.getMonth(), kind: '', who: '', hideDone: false });
 
-  const items = () => allRequests().filter((r) => !r.cancelled && r.expected_date
+  const items = () => allRequests().filter((r) => !r.cancelled && calDate(r)
     && (!st.kind || r._kind === st.kind)
     && (!st.who || (st.who === 'none' ? !assigneesOf(r).length : assigneesOf(r).includes(st.who)))
     && (!st.hideDone || !isDone(r)));
@@ -21,14 +22,14 @@ export function calendarView(route, el) {
   const draw = () => {
     const list = items();
     const byDay = {};
-    list.forEach((r) => (byDay[r.expected_date] ||= []).push(r));
+    list.forEach((r) => (byDay[calDate(r)] ||= []).push(r));
     const first = new Date(st.y, st.m, 1);
     const start = new Date(st.y, st.m, 1 - first.getDay());
     const last = new Date(st.y, st.m + 1, 0);
     const weeks = Math.ceil((first.getDay() + last.getDate()) / 7);
     const monthKey = `${st.y}-${pad(st.m + 1)}`;
-    const inMonth = list.filter((r) => r.expected_date.startsWith(monthKey));
-    const noDate = allRequests().filter((r) => !r.cancelled && !r.expected_date && !isDone(r) && (!st.kind || r._kind === st.kind)).length;
+    const inMonth = list.filter((r) => calDate(r).startsWith(monthKey));
+    const noDate = allRequests().filter((r) => !r.cancelled && !calDate(r) && !isDone(r) && (!st.kind || r._kind === st.kind)).length;
     const t = today();
     let cells = '';
     for (let i = 0; i < weeks * 7; i++) {
@@ -56,7 +57,7 @@ export function calendarView(route, el) {
         <select class="input" data-who>${options([['none', '미배정'], ...designers().map((d) => [d.id, d.name])], st.who, { empty: '담당자 전체' })}</select>
         <label class="row gap-sm small"><input type="checkbox" data-hide-done ${st.hideDone ? 'checked' : ''}> 완료 건 숨기기</label>
       </div>
-      <p class="muted small">디자인팀이 요청 상세에서 입력한 「예상 완료일」 날짜에 표시됩니다. 이번 달 ${inMonth.length}건${noDate ? ` · 예상 완료일 미입력(진행 중) ${noDate}건` : ''} · 항목을 누르면 상세가 열립니다.</p>
+      <p class="muted small">디자인팀이 요청 상세에서 입력한 「예상 완료일」(촬영 요청은 「촬영 예정일」) 날짜에 표시됩니다. 이번 달 ${inMonth.length}건${noDate ? ` · 날짜 미입력(진행 중) ${noDate}건` : ''} · 항목을 누르면 상세가 열립니다.</p>
       <div class="cal">
         ${WEEK.map((w, i) => `<div class="cal-head${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</div>`).join('')}
         ${cells}
