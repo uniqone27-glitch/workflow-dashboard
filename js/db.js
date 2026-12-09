@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612091031';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612091048';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -139,7 +139,7 @@ export function demoBackend() {
   const REQ = { package_requests: ['logistics', 'PKG', ['design', 'brand']], shoot_requests: ['brand', 'SHT', ['design']], design_requests: ['brand', 'DSN', ['design']] };
   const WORK = {
     package_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'work_url', 'result_url', 'completed_date'],
-    shoot_requests: ['status', 'assignee_id', 'assignee_ids', 'scheduled_date', 'expected_date', 'work_memo', 'result_url', 'completed_date'],
+    shoot_requests: ['status', 'assignee_id', 'assignee_ids', 'scheduled_date', 'expected_date', 'work_memo', 'share_path', 'result_url', 'completed_date'],
     design_requests: ['status', 'assignee_id', 'assignee_ids', 'expected_date', 'work_memo', 'figma_url', 'result_figma_url', 'share_path', 'figma_comment_done', 'revision_comment_done', 'result_url', 'completed_date'],
   };
   const WRITE = {
@@ -375,12 +375,13 @@ export function demoBackend() {
     async downloadUrl(path) { return blobs[path] || (path.startsWith('demo:') ? path.slice(5) : ''); },
     async removeFile(path) { delete blobs[path]; },
     async rpc(fn, args) {
-      if (['bulk_update', 'bulk_complete', 'bulk_complete_shoot'].includes(fn)) {
+      if (['bulk_update', 'bulk_update_v2', 'bulk_complete', 'bulk_complete_shoot'].includes(fn)) {
         const k = args.p_kind || 'shoot';
         const done = (args.p_kind || 'shoot') === 'collab' ? '완료' : DONE_STATUS;
-        const st = fn === 'bulk_update' ? args.p_status || null : done;
+        const st = fn.startsWith('bulk_update') ? args.p_status || null : done;
         const date = st === done ? args.p_date : null;
-        const who = args.p_assignee || null;
+        const whoList = [...new Set(args.p_assignees || (args.p_assignee ? [args.p_assignee] : []))];
+        const who = whoList.length ? whoList : null;
         const T = { package: ['package_requests', '패키지 디자인 요청', 'logistics'], shoot: ['shoot_requests', '촬영 요청', 'brand'], design: ['design_requests', '디자인 작업 요청', 'brand'], collab: ['collab_requests', '협업 요청', null] }[k];
         if (!T) throw new Error('알 수 없는 업무입니다.');
         const ok = k === 'collab' ? ['admin', 'logistics'] : ['admin', 'design'];
@@ -400,9 +401,9 @@ export function demoBackend() {
               if (st === done) patch.completed_date = date;
               if (row.status !== st) stDone.push(row);
             }
-            if (who && JSON.stringify(row.assignee_ids || []) !== JSON.stringify([who])) {
-              patch.assignee_ids = [who]; patch.assignee_id = who;
-              if (!(row.assignee_ids || []).includes(who)) asDone.push(row);
+            if (who && JSON.stringify(row.assignee_ids || []) !== JSON.stringify(who)) {
+              who.forEach((u) => { if (!(row.assignee_ids || []).includes(u)) asDone.push([u, row]); });
+              patch.assignee_ids = who; patch.assignee_id = who[0];
             }
             if (!Object.keys(patch).length) continue;
             await api.update(T[0], { id }, patch);
@@ -417,7 +418,10 @@ export function demoBackend() {
           stDone.forEach((r) => (by[r.requester_id] ||= []).push(r));
           Object.entries(by).forEach(([u, list]) => devNotify({ entity_type: 'collab', target_user: u, title: stTitle(list.length), body: sum(list) }, list[0]));
         }
-        if (asDone.length) devNotify({ entity_type: k, target_user: who, title: `${T[1]} ${asDone.length}건 담당자로 배정됨`, body: `${asDone[0].code}${asDone.length > 1 ? ` 외 ${asDone.length - 1}건` : ''}` }, asDone[0]);
+        (who || []).forEach((u) => {
+          const list = asDone.filter(([x]) => x === u).map(([, r]) => r);
+          if (list.length) devNotify({ entity_type: k, target_user: u, title: `${T[1]} ${list.length}건 담당자로 배정됨`, body: `${list[0].code}${list.length > 1 ? ` 외 ${list.length - 1}건` : ''}` }, list[0]);
+        });
         save();
         return n;
       }

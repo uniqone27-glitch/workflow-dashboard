@@ -34,7 +34,7 @@ export const KINDS = {
   shoot: {
     table: 'shoot_requests', label: '촬영 요청', short: '촬영',
     requester: 'brand', route: 'shoot',
-    workCols: ['status', 'assignee_ids', 'scheduled_date', 'expected_date', 'work_memo', 'result_url', 'completed_date'],
+    workCols: ['status', 'assignee_ids', 'scheduled_date', 'expected_date', 'work_memo', 'share_path', 'result_url', 'completed_date'],
   },
   design: {
     table: 'design_requests', label: '디자인 작업 요청', short: '디자인',

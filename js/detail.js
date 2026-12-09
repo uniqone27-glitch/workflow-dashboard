@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612091031';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612091031';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612091031';
-import { openRequestForm, openProductForm } from './forms.js?v=202612091031';
-import { launchSummary, progCell, histText } from './views.js?v=202612091031';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612091048';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612091048';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612091048';
+import { openRequestForm, openProductForm } from './forms.js?v=202612091048';
+import { launchSummary, progCell, histText } from './views.js?v=202612091048';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -471,10 +471,11 @@ function renderRequest(panel, kind, id) {
         ${statusPick(choices, r.status)}
         <div class="form-grid">
           <div class="field wide"><span>${kind === 'shoot' ? '담당자' : '담당 디자이너'} <small class="muted">여러 명 선택 가능 · 선택하지 않으면 미배정</small></span>${assigneePick(r, kind)}</div>
-          ${kind === 'shoot' ? `<label class="field"><span>촬영 예정일</span><input class="input" type="date" name="scheduled_date" value="${esc(r.scheduled_date || '')}"></label>` : ''}
-          <label class="field hide-on-req hide-on-arch"><span>예상 완료일</span><input class="input" type="date" name="expected_date" value="${esc(r.expected_date || '')}"></label>
+          ${kind === 'shoot' ? `<label class="field shoot-hide-wip" ${wipStage ? 'hidden' : ''}><span>촬영 예정일</span><input class="input" type="date" name="scheduled_date" value="${esc(r.scheduled_date || '')}"></label>` : ''}
+          <label class="field hide-on-req hide-on-arch ${kind === 'shoot' ? 'hide-on-wip' : ''}" ${reqStage || archStage || (wipStage && kind === 'shoot') ? 'hidden' : ''}><span>예상 완료일</span><input class="input" type="date" name="expected_date" value="${esc(r.expected_date || '')}"></label>
           <label class="field hide-on-req hide-on-wip"><span>실제 완료일</span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}"><small class="muted">완료 처리 시 자동 입력</small></label>
           ${urlCol ? URL_FIELDS.map(([col, label, stages, isUrl]) => `<label class="field wide" data-url-stages="${stages.join(',')}" ${stages.includes(r.status) ? '' : 'hidden'}><span>${label}</span><input class="input" name="${col}" value="${esc(r[col] || '')}" ${isUrl ? 'placeholder="https://"' : ''}></label>`).join('') : ''}
+          ${kind === 'shoot' ? `<label class="field wide" data-url-stages="${ARCHIVE_STAGE}" ${archStage ? '' : 'hidden'}><span>공유폴더 경로</span><input class="input" name="share_path" value="${esc(r.share_path || '')}" placeholder="예) \\\\NAS\\촬영\\2026\\제품명"></label>` : ''}
           ${urlCol ? `<div class="field wide show-on-fix" ${r.status === FIX_STAGE ? '' : 'hidden'}><label class="check"><input type="checkbox" name="figma_comment_done" ${r.figma_comment_done ? 'checked' : ''}><span>Figma 내 코멘트 작성 완료</span></label></div>` : ''}
           ${urlCol ? `<div class="field wide show-on-rev" ${r.status === REVISION_STAGE ? '' : 'hidden'}><label class="check"><input type="checkbox" name="revision_comment_done" ${r.revision_comment_done ? 'checked' : ''}><span>Figma 내 코멘트 작성 완료</span></label></div>` : ''}
           ${showResult ? `<label class="field wide hide-on-req hide-on-wip hide-on-arch"><span>${resultLabel}</span><input class="input" name="result_url" value="${esc(r.result_url || '')}" ${pathResult ? '' : 'placeholder="https://"'}></label>` : ''}
@@ -489,9 +490,10 @@ function renderRequest(panel, kind, id) {
       </form>` : ''}${fields([
         ['담당자', assigneesOf(r).length ? esc(assigneeNames(r)) : '<span class="muted">미배정</span>'],
         ['진행 상태', statusPill(r.status, r.cancelled)],
-        kind === 'shoot' ? ['촬영 예정일', fmtDate(r.scheduled_date)] : null,
-        reqStage || archStage ? null : ['예상 완료일', fmtDate(r.expected_date)], reqStage || wipStage ? null : ['실제 완료일', fmtDate(r.completed_date)],
+        kind === 'shoot' && !wipStage ? ['촬영 예정일', fmtDate(r.scheduled_date)] : null,
+        reqStage || archStage || (wipStage && kind === 'shoot') ? null : ['예상 완료일', fmtDate(r.expected_date)], reqStage || wipStage ? null : ['실제 완료일', fmtDate(r.completed_date)],
         urlCol && urlFieldOf(r.status) ? ((f) => [f[1], r[f[0]] && !/^https?:\/\//i.test(r[f[0]]) ? esc(r[f[0]]) : linkify(r[f[0]]), true])(urlFieldOf(r.status)) : null,
+        kind === 'shoot' && archStage ? ['공유폴더 경로', r.share_path && !/^https?:\/\//i.test(r.share_path) ? esc(r.share_path) : linkify(r.share_path), true] : null,
         urlCol && r.status === FIX_STAGE ? ['Figma 내 코멘트 작성 완료', r.figma_comment_done ? '✅ 완료' : '<span class="muted">미완료</span>'] : null,
         urlCol && r.status === REVISION_STAGE && !reqStatusOk ? ['Figma 내 코멘트 작성 완료', r.revision_comment_done ? '✅ 완료' : '<span class="muted">미완료</span>'] : null,
         !showResult || reqStage || wipStage || archStage ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
@@ -556,6 +558,7 @@ function renderRequest(panel, kind, id) {
     $$('.section.work .show-on-fix', el).forEach((x) => { x.hidden = st !== FIX_STAGE; });
     $$('.section.work .show-on-rev', el).forEach((x) => { x.hidden = st !== REVISION_STAGE; });
     $$('.section.work [data-url-stages]', el).forEach((x) => { x.hidden = !x.dataset.urlStages.split(',').includes(st); });
+    $$('.section.work .shoot-hide-wip', el).forEach((x) => { x.hidden = st === WIP_STAGE; });   // 촬영: 작업중엔 촬영 예정일 숨김 (v1.54)
   };
   if (panel._pick && panel._pick !== r.status) {
     const rb = $$('.section.work [name=status]', el).find((x) => x.value === panel._pick);
