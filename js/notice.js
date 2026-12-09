@@ -1,5 +1,5 @@
 // 00 공지사항: 01~08 탭 사용 설명서 (그림으로 쉽게, 그룹별로 펼치고 접기)
-import { $$ } from './ui.js?v=202612090911';
+import { $$ } from './ui.js?v=202612090936';
 
 // 동그라미 그림 + 화살표로 이어지는 순서도
 const C = ['teal', 'orange', 'yellow', 'blue', 'green', 'pink'];
@@ -56,7 +56,7 @@ const GROUPS = [
       ${flow([['🔑', '로그인', '내 계정으로'], ['🗂️', '왼쪽 메뉴', '탭 고르기'], ['📋', '목록 보기', '줄을 누르면'], ['🪟', '오른쪽 창', '자세히 보기']])}
       <div class="nt-cards">
         <div class="nt-mini"><div class="nt-ic sm c-orange">🔔</div><div><b>알림 종</b><small>나에게 온 일, 상태가 바뀐 일을 알려줘요. 슬랙으로도 와요.</small></div></div>
-        <div class="nt-mini"><div class="nt-ic sm c-teal">💬</div><div><b>협업 댓글</b><small>오른쪽 창 아래에 글을 남겨요. <b>@이름</b>을 쓰면 그 사람에게 알림이 가요.</small></div></div>
+        <div class="nt-mini"><div class="nt-ic sm c-teal">💬</div><div><b>협업 댓글</b><small>오른쪽 창 아래에 글을 남겨요. <span style="white-space:nowrap"><b>@이름</b>을</span> 쓰면 그 사람에게 알림이 가요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-yellow">🕘</div><div><b>변경 이력</b><small>누가 언제 무엇을 바꿨는지 자동으로 남아요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-blue">📥</div><div><b>엑셀 다운로드</b><small>요청 목록을 사진과 함께 엑셀로 받아요.</small></div></div>
       </div>`,
@@ -80,7 +80,8 @@ const GROUPS = [
       ${statusMap()}
       ${tips(['각 팀은 <b>자기 팀이 바꿀 수 있는 상태</b>만 보여요.', '상태를 바꾸면 상대 팀에게 알림이 자동으로 가요.', '단계마다 꼭 필요한 칸만 보여요. 필요 없는 칸은 숨겨져요.'])}
       ${tab('03', '패키지 디자인 요청', '제품 박스 · 라벨 같은 패키지 디자인이 필요할 때', [TEAM.logi, TEAM.design], `
-        ${flow([['📦', '+ 새 작업 요청', '물류/발주팀'], ['📝', '제품 · 규격 · 문구 적기', ''], ['📎', '참고 파일 첨부', ''], ['📨', '등록', '디자인팀에 알림']])}`)}
+        ${flow([['📦', '+ 새 작업 요청', '물류/발주팀'], ['📝', '제품 · 규격 · 문구 적기', ''], ['📎', '참고 파일 첨부', ''], ['📨', '등록', '디자인팀에 알림']])}
+        ${tips(['「아카이빙완료」가 되면 아래 <b>완료 파일</b>에 디자이너가 올린 최종 파일이 있어요. 눌러서 바로 내려받으세요.'])}`)}
       ${tab('04', '촬영 요청', '제품 사진 · 영상 촬영이 필요할 때', [TEAM.brand, TEAM.design], `
         ${flow([['📸', '+ 새 촬영 요청', '브랜드팀'], ['🎯', '촬영 유형 · 장소 고르기', ''], ['🖼️', '제품 · 참고 사진 첨부', ''], ['📨', '등록', '디자인팀에 알림']])}
         ${tips(['디자인팀도 촬영 요청을 직접 쓸 수 있어요.'])}`)}

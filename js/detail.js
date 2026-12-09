@@ -1,9 +1,9 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612090911';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612090911';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612090911';
-import { openRequestForm, openProductForm } from './forms.js?v=202612090911';
-import { launchSummary, progCell, histText } from './views.js?v=202612090911';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612090936';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612090936';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612090936';
+import { openRequestForm, openProductForm } from './forms.js?v=202612090936';
+import { launchSummary, progCell, histText } from './views.js?v=202612090936';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -392,7 +392,8 @@ function renderRequest(panel, kind, id) {
   const reqStage = HIDE_ALL_STAGES.includes(r.status);
   const wipStage = r.status === WIP_STAGE;
   const archStage = r.status === ARCHIVE_STAGE;
-  const rerender = () => { const t = el.scrollTop; renderRequest(panel, kind, id); el.scrollTop = t; };
+  // 다시 그릴 때(파일 업로드 등) 화면에서 고른 진행 상태는 저장 전이라도 그대로 유지 (v1.50)
+  const rerender = () => { const t = el.scrollTop; panel._pick = $('.section.work [name=status]:checked', el)?.value; renderRequest(panel, kind, id); el.scrollTop = t; };
 
   const reqRows = {
     package: [
@@ -498,7 +499,8 @@ function renderRequest(panel, kind, id) {
         ['상태 변경', r.status_changed_at ? `${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : '-', true],
       ])}`}
       ${can.attach(kind, 'reference') && !r.cancelled ? `<div class="show-on-supp" ${r.status === SUPPLEMENT_STAGE ? '' : 'hidden'}>${attachmentBlock(kind, id, [], { title: '보완 자료', uploadKind: 'reference', empty: '「파일 추가」로 보완 자료를 올리세요. 올린 파일은 위 「요청 정보」의 첨부파일에 함께 표시됩니다.' })}</div>` : ''}
-      <div class="hide-on-req hide-on-wip hide-on-arch" ${reqStage || wipStage || archStage ? 'hidden' : ''}>${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}</div>
+      ${/* 패키지 요청은 아카이빙완료에서도 완료 파일을 보여 줌: 물류/발주팀이 여기서 바로 내려받아 씀 (v1.50) */''}
+      <div class="hide-on-req hide-on-wip ${kind === 'package' ? '' : 'hide-on-arch'}" ${reqStage || wipStage || (archStage && kind !== 'package') ? 'hidden' : ''}>${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}</div>
     </section>
 
     ${kind === 'shoot' ? `<section class="section"><h3>연결된 디자인 작업</h3>
@@ -555,6 +557,11 @@ function renderRequest(panel, kind, id) {
     $$('.section.work .show-on-rev', el).forEach((x) => { x.hidden = st !== REVISION_STAGE; });
     $$('.section.work [data-url-stages]', el).forEach((x) => { x.hidden = !x.dataset.urlStages.split(',').includes(st); });
   };
+  if (panel._pick && panel._pick !== r.status) {
+    const rb = $$('.section.work [name=status]', el).find((x) => x.value === panel._pick);
+    if (rb) { rb.checked = true; rb.closest('form')?.classList.add('dirty'); }
+  }
+  panel._pick = null;
   syncReqStage();
   [wf, rf].forEach((f) => f?.addEventListener('change', (e) => { if (e.target.name === 'status') syncReqStage(); }));
   if (wf) {
