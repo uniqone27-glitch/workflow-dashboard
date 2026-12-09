@@ -1,16 +1,18 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612082021';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612082021';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612082021';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612082021';
-import { openDetail, openProduct } from './detail.js?v=202612082021';
-import { devReqView } from './devreq.js?v=202612082021';
-import { collabView } from './collab.js?v=202612082021';
-import { calendarView } from './calendar.js?v=202612082021';
-import { PATCH_NOTES } from './patchnotes.js?v=202612082021';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612082021';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612090911';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, FIELD_LABELS } from './constants.js?v=202612090911';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612090911';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612090911';
+import { openDetail, openProduct } from './detail.js?v=202612090911';
+import { devReqView } from './devreq.js?v=202612090911';
+import { collabView } from './collab.js?v=202612090911';
+import { noticeView } from './notice.js?v=202612090911';
+import { calendarView } from './calendar.js?v=202612090911';
+import { PATCH_NOTES } from './patchnotes.js?v=202612090911';
+import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612090911';
 
 export const ROUTES = [
+  { name: 'notice', no: '00', label: '공지사항' },
   { name: 'dashboard', no: '01', label: '통합 대시보드' },
   { name: 'collab', no: '02', label: '협업 요청' },
   { name: 'package', no: '03', label: '패키지 디자인 요청' },
@@ -29,7 +31,7 @@ export function renderView(route, el, fresh = false) {
   if (!fresh && el.dataset.route === route.name && el._update) { el._update(); return; }
   el.dataset.route = route.name;
   el._update = null;
-  const fn = { dashboard: dashboardView, package: requestView, shoot: requestView, design: requestView, tasks: requestView, products: productsView, collab: collabView, calendar: calendarView, devreq: devReqView, patchnotes: patchNotesView, admin: adminView }[route.name];
+  const fn = { notice: noticeView, dashboard: dashboardView, package: requestView, shoot: requestView, design: requestView, tasks: requestView, products: productsView, collab: collabView, calendar: calendarView, devreq: devReqView, patchnotes: patchNotesView, admin: adminView }[route.name];
   fn(route, el);
 }
 
