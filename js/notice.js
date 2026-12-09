@@ -1,5 +1,5 @@
 // 00 공지사항: 01~08 탭 사용 설명서 (그림으로 쉽게, 그룹별로 펼치고 접기)
-import { $$ } from './ui.js?v=202612090936';
+import { $$ } from './ui.js?v=202612091011';
 
 // 동그라미 그림 + 화살표로 이어지는 순서도
 const C = ['teal', 'orange', 'yellow', 'blue', 'green', 'pink'];
@@ -55,7 +55,7 @@ const GROUPS = [
     body: `
       ${flow([['🔑', '로그인', '내 계정으로'], ['🗂️', '왼쪽 메뉴', '탭 고르기'], ['📋', '목록 보기', '줄을 누르면'], ['🪟', '오른쪽 창', '자세히 보기']])}
       <div class="nt-cards">
-        <div class="nt-mini"><div class="nt-ic sm c-orange">🔔</div><div><b>알림 종</b><small>나에게 온 일, 상태가 바뀐 일을 알려줘요. 슬랙으로도 와요.</small></div></div>
+        <div class="nt-mini"><div class="nt-ic sm c-orange">🔔</div><div><b>알림 종</b><small>새 요청 · 상태 변경 · @멘션을 알려줘요. 슬랙으로도 와요. 담당자가 없거나 진행 상태를 안 고른 일은 평일 9~18시에 1시간마다 다시 알려줘요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-teal">💬</div><div><b>협업 댓글</b><small>오른쪽 창 아래에 글을 남겨요. <span style="white-space:nowrap"><b>@이름</b>을</span> 쓰면 그 사람에게 알림이 가요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-yellow">🕘</div><div><b>변경 이력</b><small>누가 언제 무엇을 바꿨는지 자동으로 남아요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-blue">📥</div><div><b>엑셀 다운로드</b><small>요청 목록을 사진과 함께 엑셀로 받아요.</small></div></div>

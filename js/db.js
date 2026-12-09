@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612090936';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612091011';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -185,7 +185,12 @@ export function demoBackend() {
         const to = row.assignee_ids?.length ? row.assignee_ids : null;
         if (to) to.forEach((u) => notify({ target_user: u, title: `${title} 상태 변경: ${row.status}`, body }));
         else notify({ target_role: 'design', title: `${title} 상태 변경: ${row.status}`, body });
-      } else notify({ target_role: req[0], title: row.status === DONE_STATUS ? `${title} 완료` : `${title} 상태 변경: ${row.status}`, body });
+      } else {
+        // 디자이너가 바꾼 상태 → 요청한 사람 (v1.51)
+        const t = row.status === DONE_STATUS ? `${title} 완료` : `${title} 상태 변경: ${row.status}`;
+        if (row.requester_id) notify({ target_user: row.requester_id, title: t, body });
+        else notify({ target_role: req[0], title: t, body });
+      }
     }
     if (changes.assignee_ids && !bulkMode) {
       const prev = before?.assignee_ids?.length ? before.assignee_ids : before?.assignee_id ? [before.assignee_id] : [];
