@@ -556,8 +556,9 @@ begin
           values ('design', ent, rid, title || ' 상태 변경: ' || (n->>'status'), label, auth.uid());
         end if;
       else
-        insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
-        values (req_role, ent, rid,
+        -- 디자이너가 바꾼 상태 → 요청한 사람 (요청자 정보가 없으면 요청 부서 전체) (v1.51)
+        insert into public.notifications (target_user, target_role, entity_type, entity_id, title, body, actor_id)
+        values ((n->>'requester_id')::uuid, case when n->>'requester_id' is null then req_role end, ent, rid,
                 case when n->>'status' = '아카이빙완료' then title || ' 완료' else title || ' 상태 변경: ' || (n->>'status') end,
                 label, auth.uid());
       end if;
@@ -570,8 +571,15 @@ begin
        where not coalesce(o->'assignee_ids', '[]'::jsonb) ? x;
     end if;
     if diff ? 'cancelled' and (n->>'cancelled')::boolean then
-      insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
-      values ('design', ent, rid, title || ' 취소', label, auth.uid());
+      -- 취소 → 담당 디자이너 (미배정이면 디자인팀 전체) (v1.51)
+      if jsonb_array_length(coalesce(n->'assignee_ids', '[]'::jsonb)) > 0 then
+        insert into public.notifications (target_user, entity_type, entity_id, title, body, actor_id)
+        select x::uuid, ent, rid, title || ' 취소', label, auth.uid()
+          from jsonb_array_elements_text(n->'assignee_ids') x;
+      else
+        insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
+        values ('design', ent, rid, title || ' 취소', label, auth.uid());
+      end if;
     end if;
   end if;
   return new;
@@ -1339,3 +1347,80 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.bulk_complete_shoot(uuid[], date) from public, anon;
 grant execute on function public.bulk_complete_shoot(uuid[], date) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 미처리 업무 리마인드 (v1.51): 매시 정각, 평일 09~18시(한국 시간)에만
+--   · 작업 요청(패키지·촬영·디자인): 담당 디자이너 미배정 → 디자인팀 전체
+--                                     담당자는 있는데 진행 상태가 아직 「요청」 → 담당 디자이너
+--   · 협업 요청: 아직 「요청」 상태 → 요청 받는 자 (없으면 물류/발주팀 전체)
+--   등록 후 50분이 지나지 않은 건, 최근 50분 안에 이미 리마인드한 건은 건너뜀
+--   p_dry = true 면 알림 없이 대상 건수만 돌려줌 (점검용)
+create or replace function public.remind_unhandled(p_dry boolean default false) returns integer
+language plpgsql security definer set search_path = public as $$
+declare
+  kst   timestamp := now() at time zone 'Asia/Seoul';
+  r     record;
+  cnt   integer := 0;
+  label text;
+  kname text;
+begin
+  if not p_dry and (extract(isodow from kst) > 5 or extract(hour from kst) < 9 or extract(hour from kst) > 18) then
+    return 0;
+  end if;
+
+  for r in
+    select x.* from (
+      select 'package'::text as ent, t.id, t.code, t.status, t.assignee_ids, t.created_at, to_jsonb(t)->>'title' as title, t.product_id
+        from public.package_requests t where not t.cancelled
+      union all
+      select 'shoot', t.id, t.code, t.status, t.assignee_ids, t.created_at, to_jsonb(t)->>'title', t.product_id
+        from public.shoot_requests t where not t.cancelled
+      union all
+      select 'design', t.id, t.code, t.status, t.assignee_ids, t.created_at, to_jsonb(t)->>'title', t.product_id
+        from public.design_requests t where not t.cancelled
+    ) x
+    where x.status <> '아카이빙완료'
+      and (cardinality(x.assignee_ids) = 0 or x.status = '요청')
+      and x.created_at < now() - interval '50 minutes'
+      and not exists (select 1 from public.notifications nn
+                       where nn.entity_id = x.id and nn.title like '⏰%' and nn.created_at > now() - interval '50 minutes')
+  loop
+    cnt := cnt + 1;
+    if p_dry then continue; end if;
+    kname := case r.ent when 'package' then '패키지 디자인 요청' when 'shoot' then '촬영 요청' else '디자인 작업 요청' end;
+    label := r.code || ' · ' || coalesce(r.title, (select coalesce(retail_name, online_name) from public.products where id = r.product_id), '');
+    if cardinality(r.assignee_ids) = 0 then
+      insert into public.notifications (target_role, entity_type, entity_id, title, body)
+      values ('design', r.ent, r.id, '⏰ 담당자 미배정 ' || kname || ' — 담당자를 정해 주세요', label);
+    else
+      insert into public.notifications (target_user, entity_type, entity_id, title, body)
+      select u, r.ent, r.id, '⏰ 진행 상태 미선택 ' || kname || ' — 진행 상태를 골라 주세요', label
+        from unnest(r.assignee_ids) u;
+    end if;
+  end loop;
+
+  for r in
+    select c.* from public.collab_requests c
+     where c.status = '요청'
+       and c.created_at < now() - interval '50 minutes'
+       and not exists (select 1 from public.notifications nn
+                        where nn.entity_id = c.id and nn.title like '⏰%' and nn.created_at > now() - interval '50 minutes')
+  loop
+    cnt := cnt + 1;
+    if p_dry then continue; end if;
+    label := coalesce(r.code, '') || ' · ' || coalesce(r.purpose, '') || ' · ' || to_char(r.req_date, 'MM/DD');
+    if cardinality(r.assignee_ids) > 0 then
+      insert into public.notifications (target_user, entity_type, entity_id, title, body)
+      select u, 'collab', r.id, '⏰ 협업 요청 확인 필요 — 수락 또는 반려해 주세요', label from unnest(r.assignee_ids) u;
+    else
+      insert into public.notifications (target_role, entity_type, entity_id, title, body)
+      values ('logistics', 'collab', r.id, '⏰ 협업 요청 확인 필요 — 수락 또는 반려해 주세요', label);
+    end if;
+  end loop;
+  return cnt;
+end $$;
+revoke execute on function public.remind_unhandled(boolean) from public, anon, authenticated;
+
+create extension if not exists pg_cron;
+select cron.unschedule('fbg-remind-unhandled') where exists (select 1 from cron.job where jobname = 'fbg-remind-unhandled');
+select cron.schedule('fbg-remind-unhandled', '0 * * * *', 'select public.remind_unhandled()');
