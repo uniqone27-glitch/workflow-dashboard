@@ -34,13 +34,45 @@ export function timeAgo(v) {
   if (s < 86400 * 7) return `${Math.floor(s / 86400)}일 전`;
   return fmtDate(v);
 }
+// 주소 「바로 이동」 버튼 (v1.59): 누르면 새 창(브라우저)으로 바로 열림 — 복사·붙여넣기 없이
+export const goLink = (href) => `<a class="go-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="새 창(브라우저)에서 열기">바로 이동 ↗</a>`;
 export function linkify(url) {
   if (!url) return '-';
   const safe = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-  return `<a href="${esc(safe)}" target="_blank" rel="noopener">${esc(url)}</a>`;
+  return `<span class="url-line"><a class="url-text" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>${goLink(safe)}</span>`;
+}
+// 글(요청 내용 · 답변 · 댓글 등) 안의 http(s) 주소도 링크 + 「바로 이동」 (v1.59)
+const URL_IN_TEXT = /https?:\/\/[^\s<]+/g;
+function linkText(escaped) {
+  return escaped.replace(URL_IN_TEXT, (m) => {
+    let url = m.split(/&quot;|&#39;|&lt;|&gt;/)[0];
+    url = url.replace(/[.,;:!?)\]}]+$/, '');
+    if (url.length < 10) return m;
+    return `<a class="url-text" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${goLink('').replace('href=""', `href="${url}"`)}${m.slice(url.length)}`;
+  });
 }
 export function nl(v) {
-  return v ? esc(v).replace(/\n/g, '<br>') : '-';
+  return v ? linkText(esc(v)).replace(/\n/g, '<br>') : '-';
+}
+// 입력 칸(Figma URL · 결과물 URL 등) 옆 「바로 이동」: 적힌 주소가 http(s)일 때만 보이고, 고치면 바로 따라 바뀜 (v1.59)
+export function bindUrlInputs(root, names) {
+  names.forEach((n) => root.querySelectorAll(`input[name="${n}"]`).forEach((inp) => {
+    if (inp.parentElement.classList.contains('url-input-row')) return;
+    const row = document.createElement('div');
+    row.className = 'url-input-row';
+    inp.before(row);
+    row.appendChild(inp);
+    row.insertAdjacentHTML('beforeend', goLink(''));
+    const a = row.lastElementChild;
+    const sync = () => {
+      const v = inp.value.trim();
+      const ok = /^https?:\/\/\S+$/i.test(v);
+      a.hidden = !ok;
+      if (ok) a.href = v;
+    };
+    inp.addEventListener('input', sync);
+    sync();
+  }));
 }
 
 export function statusPill(status, cancelled) {

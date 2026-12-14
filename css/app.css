@@ -243,6 +243,16 @@ legend + * { clear: both; }
 .sub-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; }
 .sub-head h4 { margin: 0; }
 .sub-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* 주소 「바로 이동」 (v1.59) */
+.url-line { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 100%; }
+.url-text { word-break: break-all; }
+.go-link { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-left: 4px; border-radius: 980px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 600; white-space: nowrap; text-decoration: none; vertical-align: middle; }
+.url-line .go-link { margin-left: 0; }
+.go-link:hover { background: var(--accent); color: #fff; text-decoration: none; }
+.go-link[hidden] { display: none; }
+.url-input-row { display: flex; align-items: center; gap: 6px; }
+.url-input-row .input { flex: 1; min-width: 0; }
+.url-input-row .go-link { height: 34px; padding: 0 12px; margin: 0; }
 .att-block:first-child .sub-head { margin-top: 0; }
 .att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .att { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-2); }

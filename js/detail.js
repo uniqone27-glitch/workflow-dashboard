@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612141606';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612141606';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612141606';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612141606';
-import { openRequestForm, openProductForm } from './forms.js?v=202612141606';
-import { launchSummary, progCell, histText } from './views.js?v=202612141606';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612141635';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612141635';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612141635';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612141635';
+import { openRequestForm, openProductForm } from './forms.js?v=202612141635';
+import { launchSummary, progCell, histText } from './views.js?v=202612141635';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -644,6 +644,7 @@ function renderRequest(panel, kind, id) {
       } catch (err) { toast(errMsg(err), 'error'); }
     });
   }
+  bindUrlInputs(el, ['figma_url', 'result_figma_url', 'share_path', 'result_url']);
   bindAttachments(el, rerender);
   bindComments(el, rerender);
   ensureUrls(attachmentsOf(kind, id).filter(isImage).map((a) => a.storage_path)).then(() => {
@@ -791,6 +792,7 @@ function renderProduct(panel, pid) {
       } catch (err) { toast(errMsg(err), 'error'); }
     });
   }
+  bindUrlInputs(el, ['figma_url', 'result_figma_url', 'share_path', 'result_url']);
   bindAttachments(el, rerender);
   bindComments(el, rerender);
   const imgs = attachmentsOf('product', pid).filter(isImage).map((a) => a.storage_path);
