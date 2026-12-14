@@ -240,6 +240,7 @@ legend + * { clear: both; }
 .fields dd { margin: 0; font-size: 14px; word-break: break-word; }
 .sub-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 10px; }
 .sub-head h4 { margin: 0; }
+.sub-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .att-block:first-child .sub-head { margin-top: 0; }
 .att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .att { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-2); }

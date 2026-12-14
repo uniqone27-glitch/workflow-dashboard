@@ -1,9 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612091405';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612091405';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612091405';
-import { openRequestForm, openProductForm } from './forms.js?v=202612091405';
-import { launchSummary, progCell, histText } from './views.js?v=202612091405';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612141538';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612141538';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612141538';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612141538';
+import { openRequestForm, openProductForm } from './forms.js?v=202612141538';
+import { launchSummary, progCell, histText } from './views.js?v=202612141538';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -142,11 +143,56 @@ export function specSummary(p) {
 
 export const isImage = (a) => /^image\//.test(a.mime_type || '') || /\.(png|jpe?g|gif|webp|svg)$/i.test(a.file_name);
 
+// ---------------------------------------------------------------- 첨부 파일 전체 받기 (v1.57): 한 칸의 파일을 ZIP 하나로
+const ENTITY_LABEL = { product: '제품', package: '패키지', shoot: '촬영', design: '디자인', dev: '개발요청', collab: '협업' };
+
+function zipFileName(entity, id, title) {
+  const code = Object.values(S.data).filter(Array.isArray).flat().find((x) => x && String(x.id) === id && x.code)?.code;
+  const d = new Date();
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return `${safeName([ENTITY_LABEL[entity] || entity, code, title, day].filter(Boolean).join('_'))}.zip`;
+}
+
+async function downloadAll(button, items, zipName) {
+  const label = button.textContent;
+  button.disabled = true;
+  const names = uniqueNames(items.map((x) => x.name));
+  const files = [];
+  const failed = [];
+  try {
+    for (let i = 0; i < items.length; i++) {
+      button.textContent = `${i + 1}/${items.length} 받는 중…`;
+      try {
+        const res = await fetch(await S.db.downloadUrl(items[i].path, items[i].name));
+        if (!res.ok) throw new Error(res.status);
+        files.push({ name: names[i], data: new Uint8Array(await res.arrayBuffer()) });
+      } catch (e) { failed.push(items[i].name); }
+    }
+    if (!files.length) { toast('파일을 받지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error'); return; }
+    button.textContent = '압축하는 중…';
+    const url = URL.createObjectURL(makeZip(files));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = zipName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if (failed.length) toast(`${files.length}개는 받았지만 ${failed.length}개는 받지 못했습니다: ${failed.join(', ')}`, 'error');
+    else toast(`${files.length}개 파일을 한 번에 받았습니다.`);
+  } catch (e) {
+    toast(errMsg(e), 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
+
 export function attachmentBlock(entity, id, kinds, { title, uploadKind, empty = '첨부된 파일이 없습니다.' }) {
   const list = attachmentsOf(entity, id).filter((a) => kinds.includes(a.kind));
   const canUp = uploadKind && can.attach(entity, uploadKind);
   return `<div class="att-block" data-att="${entity}:${id}:${uploadKind || ''}">
-    <div class="sub-head"><h4>${title}</h4>${canUp ? `<label class="btn btn-sm">파일 추가<input type="file" multiple hidden data-upload></label>` : ''}</div>
+    <div class="sub-head"><h4>${title}</h4><div class="sub-actions">${list.length > 1 ? `<button type="button" class="btn btn-sm" data-dl-all="${esc(title)}">전체 받기 (${list.length})</button>` : ''}${canUp ? `<label class="btn btn-sm">파일 추가<input type="file" multiple hidden data-upload></label>` : ''}</div></div>
     ${list.length ? `<div class="att-grid" data-gallery>${list.map((a) => `
       <div class="att">
         ${isImage(a) && S.urls[a.storage_path] ? zoomImg(a) : `<div class="att-file">${esc((a.file_name.split('.').pop() || '').toUpperCase())}</div>`}
@@ -170,6 +216,12 @@ export function bindAttachments(el, rerender) {
   });
   $$('[data-dl]', el).forEach((b) => b.addEventListener('click', async () => {
     try { window.open(await S.db.downloadUrl(b.dataset.dl, b.dataset.name), '_blank'); } catch (e) { toast(errMsg(e), 'error'); }
+  }));
+  $$('[data-dl-all]', el).forEach((b) => b.addEventListener('click', () => {
+    const block = b.closest('.att-block');
+    const [entity, id] = block.dataset.att.split(':');
+    const items = $$('[data-dl]', block).map((x) => ({ path: x.dataset.dl, name: x.dataset.name }));
+    downloadAll(b, items, zipFileName(entity, id, b.dataset.dlAll));
   }));
   $$('[data-del-att]', el).forEach((b) => b.addEventListener('click', async () => {
     if (!(await confirmBox('이 파일을 삭제할까요?', { danger: true, ok: '삭제' }))) return;
