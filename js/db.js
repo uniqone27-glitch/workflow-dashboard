@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612141635';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612150932';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -17,8 +17,44 @@ function check({ data, error }) {
   return data;
 }
 
+// 정해진 로컬 상위 창 안에 넣어 열 때는 로그인 저장을 상위 창에 맡김 (상위 창 안의 저장 공간이 유지되지 않는 환경용).
+// 그 밖의 브라우저에서는 지금처럼 브라우저가 기억.
+const HOST_ORIGINS = ['http://localhost:8789', 'http://127.0.0.1:8789'];
+function hostParent() {
+  try {
+    if (window.parent === window) return null;
+    const a = location.ancestorOrigins?.[0] || (document.referrer ? new URL(document.referrer).origin : '');
+    return HOST_ORIGINS.includes(a) ? a : null;
+  } catch { return null; }
+}
+function hostStorage(origin) {
+  const wait = new Map();
+  let n = 0;
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || e.origin !== origin || e.data?.t !== 'host-store-r') return;
+    const done = wait.get(e.data.id);
+    if (done) { wait.delete(e.data.id); done(typeof e.data.value === 'string' ? e.data.value : null); }
+  });
+  const post = (m) => window.parent.postMessage({ t: 'host-store', ...m }, origin);
+  return {
+    getItem(key) {
+      const local = localStorage.getItem(key);
+      if (local !== null) return local;
+      return new Promise((res) => {
+        const id = `fbg-${++n}`;
+        wait.set(id, res);
+        post({ op: 'get', key, id });
+        setTimeout(() => { if (wait.has(id)) { wait.delete(id); res(null); } }, 1500);
+      });
+    },
+    setItem(key, value) { localStorage.setItem(key, value); post({ op: 'set', key, value }); },
+    removeItem(key) { localStorage.removeItem(key); post({ op: 'del', key }); },
+  };
+}
+
 export function supabaseBackend(url, anonKey) {
-  const sb = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  const host = hostParent();
+  const sb = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true, ...(host ? { storage: hostStorage(host) } : {}) } });
   return {
     kind: 'supabase',
     auth: {
