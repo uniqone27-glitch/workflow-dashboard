@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612161309';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612161313';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612161309';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612161309';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612161309';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612161313';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612161313';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612161313';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -389,7 +389,7 @@ function requestFields(kind, r, { create, multiType }) {
         : `<label class="field"><span>작업 유형 <b class="req">*</b></span><select class="input" name="work_type">${options(types.includes(r.work_type) ? types : [r.work_type, ...types], r.work_type)}</select></label>`}
       <label class="field wide"><span>작업명 <b class="req">*</b></span><input class="input" name="title" required value="${esc(r.title || '')}" placeholder="예: X프레임 책장 상세페이지"></label>
       ${shoots.length ? `<label class="field wide"><span>연결 촬영 요청</span><select class="input" name="shoot_request_id">${options(shoots.map((x) => [x.id, `${x.code} · ${(x.shoot_types || []).join(', ')} · ${x.status}`]), r.shoot_request_id, { empty: '연결 안 함' })}</select></label>` : ''}
-      <div class="field wide"><span>사용처 <small class="muted">복수 선택</small></span>${checks('usage', USAGES, r.usage || usageOf(r.purpose))}
+      <div class="field wide"><span>사용처 ${create || usageOf(r.purpose).length ? '<b class="req">*</b> ' : ''}<small class="muted">복수 선택</small></span>${checks('usage', USAGES, r.usage || usageOf(r.purpose))}
         ${r.purpose && !usageOf(r.purpose).length ? `<small class="muted">기존 제작 목적: ${esc(r.purpose)} (사용처를 고르면 사용처로 바뀝니다)</small>` : ''}</div>
       <div class="field wide"><span>노출 플랫폼 <small class="muted">복수 선택</small></span>${checks('channels', CHANNELS, r.channels || [])}</div>
       <label class="field wide"><span>기타 노출 플랫폼</span><input class="input" name="channels_etc" value="${esc(r.channels_etc || '')}"></label>
@@ -646,6 +646,8 @@ export function openRequestForm(kind, opts = {}) {
     if (create && kind === 'package' && !(req.design_types || []).length) missing.push('요청 디자인 유형');
     if (kind === 'shoot' && !(req.shoot_types || []).length) missing.push('촬영 유형');
     if (create && kind === 'design' && !(req.work_types || []).length) missing.push('작업 유형');
+    // 사용처 필수 (v1.61): 사용처가 없던 예전 요청을 수정할 때는 비워 둬도 저장됨 (기존 제작 목적 글 보존)
+    if (kind === 'design' && !(req.usage || []).length && (create || usageOf(edit.purpose).length)) missing.push('사용처');
     if (missing.length) return toast(`필수 항목을 입력하세요: ${missing.join(', ')}`, 'error');
 
     const btn = $('button[type=submit]', m.el);
