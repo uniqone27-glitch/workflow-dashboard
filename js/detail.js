@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612150932';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, FIELD_LABELS, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612150932';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612150932';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612150932';
-import { openRequestForm, openProductForm } from './forms.js?v=202612150932';
-import { launchSummary, progCell, histText } from './views.js?v=202612150932';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612161309';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612161309';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612161309';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612161309';
+import { openRequestForm, openProductForm } from './forms.js?v=202612161309';
+import { launchSummary, progCell, histText } from './views.js?v=202612161309';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -395,7 +395,7 @@ async function loadHistory(container, entity, id) {
     container.innerHTML = rows.length ? `<ol class="timeline">${rows.map((h) => `
       <li><div class="t-head"><strong>${esc(histText(h))}</strong><span class="muted small">${esc(profileName(h.actor_id))} · ${fmtDateTime(h.created_at)}</span></div>
         ${h.action !== 'create' && h.action !== 'delete' ? `<ul class="t-changes">${Object.entries(h.changes || {}).filter(([k]) => !(k === 'assignee_id' && 'assignee_ids' in h.changes)).map(([k, c]) => `
-          <li><span>${esc(FIELD_LABELS[k] || k)}</span> ${esc(fmtVal(k, c.from))} → <b>${esc(fmtVal(k, c.to))}</b></li>`).join('')}</ul>` : ''}
+          <li><span>${esc(fieldLabel(entity, k))}</span> ${esc(fmtVal(k, c.from))} → <b>${esc(fmtVal(k, c.to))}</b></li>`).join('')}</ul>` : ''}
       </li>`).join('')}</ol>` : '<p class="muted small">이력이 없습니다.</p>';
   } catch (e) { container.innerHTML = `<p class="muted small">${esc(errMsg(e))}</p>`; }
 }
@@ -468,10 +468,11 @@ function renderRequest(panel, kind, id) {
     ],
     design: [
       ['작업 유형', esc(r.work_type)], ['브랜드', esc(brandName(r.brand_id))],
-      ['제작 목적', nl(r.purpose), true],
-      ['사용 위치', esc((r.channels || []).join(', ') || '-') + (r.channels_etc ? ` (${esc(r.channels_etc)})` : ''), true],
+      // 예전 요청의 「제작 목적」 · 「추가 요청사항」 글은 내용이 있을 때만 그대로 보여 줌 (v1.60)
+      [r.purpose && !usageOf(r.purpose).length ? '제작 목적' : '사용처', nl(r.purpose), true],
+      ['노출 플랫폼', esc((r.channels || []).join(', ') || '-') + (r.channels_etc ? ` (${esc(r.channels_etc)})` : ''), true],
       ['기획안 URL', linkify(r.plan_url), true], ['레퍼런스 URL', linkify(r.reference_url), true],
-      ['디자인 유의사항', nl(r.caution), true], ['추가 요청사항', nl(r.request_note), true],
+      ['디자인 유의사항', nl(r.caution), true], r.request_note ? ['추가 요청사항', nl(r.request_note), true] : null,
       r.shoot_request_id ? ['연결 촬영 요청', `<button class="btn-link" data-open-req="shoot:${r.shoot_request_id}">${esc(findRequest('shoot', r.shoot_request_id)?.code || '보기')}</button>`] : null,
     ],
   }[kind];

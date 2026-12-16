@@ -47,6 +47,13 @@ export const PACKAGE_TYPES = ['제품 박스', '라벨', '스티커', '설명서
 export const SHOOT_PURPOSES = ['신제품 론칭', '제품 리뉴얼', '영상 제작', '기타'];
 export const SHOOT_TYPES = ['호리존 촬영', '콘셉트 촬영(세트장 연출)', '제품 디테일 촬영', '영상 촬영', '기타'];
 export const SHOOT_LOCATIONS = ['외부 스튜디오', '쇼룸', '기타'];
+// 디자인 작업 요청 「사용처」 (v1.60): 기존 purpose 칸에 '이커머스팀, 유통' 형태로 저장
+export const USAGES = ['이커머스팀', '유통'];
+// 저장된 값이 사용처면 목록으로, v1.60 전의 「제작 목적」 글이면 빈 목록
+export const usageOf = (v) => {
+  const list = String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+  return list.every((x) => USAGES.includes(x)) ? list : [];
+};
 export const CHANNELS = ['자사몰', '스마트스토어', '쿠팡', '오늘의집', '인스타그램', '유튜브', '메타 광고', '네이버 광고', '기타'];
 
 // 공통 상세 사양
@@ -241,7 +248,8 @@ export function specLabel(key) {
   return all.find((s) => s.key === key)?.label ?? key;
 }
 
-// 이력 표시용 컬럼 한글명
+// 이력 표시용 컬럼 한글명 (디자인 요청의 purpose 는 「사용처」)
+export const fieldLabel = (entity, k) => (entity === 'design' && k === 'purpose' ? '사용처' : FIELD_LABELS[k] || k);
 export const FIELD_LABELS = {
   status: '상태', assignee_id: '담당자', assignee_ids: '담당자', expected_date: '예상 완료일', work_memo: '작업 메모',
   retail_name_en: '유통 제품명(영문)', shoot_colors: '촬영 컬러', work_url: '초안 확인 피그마 URL', result_url: '결과물 URL', figma_url: '기획안 Figma URL', result_figma_url: '결과물 Figma URL', share_path: '공유파일 경로', figma_comment_done: 'Figma 내 코멘트 작성 완료', revision_comment_done: 'Figma 내 코멘트 작성 완료(수정필요)', completed_date: '실제 완료일',
@@ -251,7 +259,7 @@ export const FIELD_LABELS = {
   reference_url: '레퍼런스 URL', request_note: '추가 요청사항', purpose: '목적', purpose_etc: '목적(기타)',
   shoot_types: '촬영 유형', shoot_types_etc: '촬영 유형(기타)', location: '촬영 장소', location_etc: '촬영 장소(기타)',
   shoot_options: '촬영 옵션', quantity: '촬영 최소 수량', caution: '유의사항', desired_shoot_date: '촬영 희망일',
-  work_type: '작업 유형', title: '작업명', channels: '사용 위치', channels_etc: '사용 위치(기타)',
+  work_type: '작업 유형', title: '작업명', channels: '노출 플랫폼', channels_etc: '노출 플랫폼(기타)',
   plan_url: '기획안 URL', brand_id: '브랜드', product_id: '제품', shoot_request_id: '연결 촬영',
   online_name: '온라인 제품명', retail_name: '유통 제품명(한글)', sku: '제품 코드/SKU', category: '카테고리',
   product_kind: '요청 구분', arrival_date: '입고 예정일', arrival_qty: '입고 예정 수량(옵션 총 수량 합계)', specs: '상세 사양', options: '옵션',

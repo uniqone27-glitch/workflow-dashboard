@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612150932';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612161309';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, optionNames } from './constants.js?v=202612150932';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612150932';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612150932';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612161309';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612161309';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612161309';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -389,14 +389,14 @@ function requestFields(kind, r, { create, multiType }) {
         : `<label class="field"><span>작업 유형 <b class="req">*</b></span><select class="input" name="work_type">${options(types.includes(r.work_type) ? types : [r.work_type, ...types], r.work_type)}</select></label>`}
       <label class="field wide"><span>작업명 <b class="req">*</b></span><input class="input" name="title" required value="${esc(r.title || '')}" placeholder="예: X프레임 책장 상세페이지"></label>
       ${shoots.length ? `<label class="field wide"><span>연결 촬영 요청</span><select class="input" name="shoot_request_id">${options(shoots.map((x) => [x.id, `${x.code} · ${(x.shoot_types || []).join(', ')} · ${x.status}`]), r.shoot_request_id, { empty: '연결 안 함' })}</select></label>` : ''}
-      <label class="field wide"><span>제작 목적</span><textarea class="input" rows="2" name="purpose">${esc(r.purpose || '')}</textarea></label>
-      <div class="field wide"><span>사용 위치 <small class="muted">복수 선택</small></span>${checks('channels', CHANNELS, r.channels || [])}</div>
-      <label class="field wide"><span>기타 사용 위치</span><input class="input" name="channels_etc" value="${esc(r.channels_etc || '')}"></label>
+      <div class="field wide"><span>사용처 <small class="muted">복수 선택</small></span>${checks('usage', USAGES, r.usage || usageOf(r.purpose))}
+        ${r.purpose && !usageOf(r.purpose).length ? `<small class="muted">기존 제작 목적: ${esc(r.purpose)} (사용처를 고르면 사용처로 바뀝니다)</small>` : ''}</div>
+      <div class="field wide"><span>노출 플랫폼 <small class="muted">복수 선택</small></span>${checks('channels', CHANNELS, r.channels || [])}</div>
+      <label class="field wide"><span>기타 노출 플랫폼</span><input class="input" name="channels_etc" value="${esc(r.channels_etc || '')}"></label>
       <label class="field wide"><span>기획안 URL</span><input class="input" name="plan_url" value="${esc(r.plan_url || '')}" placeholder="Figma, Notion, Google Docs 등"></label>
       <label class="field wide"><span>레퍼런스 URL</span><input class="input" name="reference_url" value="${esc(r.reference_url || '')}" placeholder="https://"></label>
       ${files}
       <label class="field wide"><span>디자인 유의사항</span><textarea class="input" rows="2" name="caution">${esc(r.caution || '')}</textarea></label>
-      <label class="field wide"><span>추가 요청사항</span><textarea class="input" rows="2" name="request_note">${esc(r.request_note || '')}</textarea></label>
     </div></fieldset>
     <fieldset><legend>일정 및 우선순위</legend><div class="form-grid">${pr}</div></fieldset>`;
 }
@@ -629,6 +629,11 @@ export function openRequestForm(kind, opts = {}) {
     if (!form.checkValidity()) { form.reportValidity(); return; }
     const req = { ...state.req };
     if (kind === 'shoot') req.shoot_colors = [...new Set((req.shoot_colors || []).map((c) => String(c).trim()).filter(Boolean))];
+    // 사용처: 고른 값이 있으면 저장, 모두 해제하면 비움. 예전 「제작 목적」 글은 사용처를 고르기 전까지 그대로 둠 (v1.60)
+    if (kind === 'design' && Array.isArray(req.usage)) {
+      if (req.usage.length) req.purpose = req.usage.join(', ');
+      else if (usageOf(req.purpose).length) req.purpose = null;
+    }
     const files = [...state.files.req];
     const linkIds = kind === 'shoot' && create ? (state.req.ref_existing || []) : [];
     const missing = [];
