@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612161313';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612171907';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612161313';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612161313';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612161313';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612171907';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612171907';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612171907';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -802,18 +802,29 @@ export function openProductForm(p = null) {
 }
 
 // ---------------------------------------------------------------- 임시저장 목록
+// 모든 요청 탭(02 협업 · 03 패키지 · 04 촬영 · 05 디자인 · 08 개발)에서 씀. 목록에는 본인이 저장한 글만 보임.
+// 02 협업 · 08 개발 요청은 각 화면이 「이어서 작성」할 함수를 S.draftOpeners 에 등록함.
+const DRAFT_LABELS = { collab: '협업 요청', dev: '개발 요청' };
+const draftLabel = (k) => KINDS[k]?.label || DRAFT_LABELS[k] || k;
+export const draftsOf = (kind) => (S.data.drafts || []).filter((d) => !kind || d.kind === kind);
+export const draftButton = (kind) => `<button type="button" class="btn" data-drafts title="내가 임시저장한 요청을 보고 이어서 작성합니다">임시저장 ${draftsOf(kind).length}</button>`;
+// 같은 탭에서 다시 그릴 때는 표만 바뀌므로 단추 숫자도 함께 맞춤
+export const syncDraftButton = (el, kind) => { const b = el && $('[data-drafts]', el); if (b) b.textContent = `임시저장 ${draftsOf(kind).length}`; };
 export function openDraftList(kind) {
-  const list = S.data.drafts.filter((d) => !kind || d.kind === kind);
+  const list = draftsOf(kind);
   const m = openModal(`
     <div class="modal-head"><h2>임시저장한 요청</h2><button class="icon-btn" data-close>✕</button></div>
     <div class="modal-body">${list.length ? list.map((d) => `
-      <div class="mini-row"><span class="grow"><strong>${esc(d.title || '(제목 없음)')}</strong><small>${KINDS[d.kind]?.label || d.kind} · ${timeAgo(d.updated_at)}</small></span>
-        <button class="btn btn-sm" data-open="${d.id}">이어서 작성</button><button class="btn-link danger small" data-del="${d.id}">삭제</button></div>`).join('') : '<p class="empty">임시저장한 요청이 없습니다.</p>'}
+      <div class="mini-row"><span class="grow"><strong>${esc(d.title || '(제목 없음)')}</strong><small>${esc(draftLabel(d.kind))} · ${timeAgo(d.updated_at)}</small></span>
+        <button class="btn btn-sm" data-open="${d.id}">이어서 작성</button><button class="btn-link danger small" data-del="${d.id}">삭제</button></div>`).join('') : '<p class="empty">임시저장한 요청이 없습니다. 요청서를 쓰다가 「임시저장」을 누르면 여기에 모입니다.</p>'}
     </div>`);
   $$('[data-open]', m.el).forEach((b) => b.addEventListener('click', () => {
     const d = list.find((x) => x.id === b.dataset.open);
     m.close();
-    openRequestForm(d.kind, { draft: d });
+    const open = S.draftOpeners?.[d.kind];
+    if (open) open(d);
+    else if (KINDS[d.kind]) openRequestForm(d.kind, { draft: d });
+    else toast('이 임시저장 글을 열 수 없습니다.', 'error');
   }));
   $$('[data-del]', m.el).forEach((b) => b.addEventListener('click', async () => {
     try { await S.db.remove('drafts', { id: b.dataset.del }); await loadTable('drafts'); m.close(); S.hooks.rerender(); } catch (e) { toast(errMsg(e), 'error'); }

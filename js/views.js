@@ -1,15 +1,15 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612161313';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612161313';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612161313';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612161313';
-import { openDetail, openProduct } from './detail.js?v=202612161313';
-import { devReqView } from './devreq.js?v=202612161313';
-import { collabView } from './collab.js?v=202612161313';
-import { noticeView } from './notice.js?v=202612161313';
-import { calendarView } from './calendar.js?v=202612161313';
-import { PATCH_NOTES } from './patchnotes.js?v=202612161313';
-import { openRequestForm, openProductForm, openDraftList } from './forms.js?v=202612161313';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612171907';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612171907';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612171907';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612171907';
+import { openDetail, openProduct } from './detail.js?v=202612171907';
+import { devReqView } from './devreq.js?v=202612171907';
+import { collabView } from './collab.js?v=202612171907';
+import { noticeView } from './notice.js?v=202612171907';
+import { calendarView } from './calendar.js?v=202612171907';
+import { PATCH_NOTES } from './patchnotes.js?v=202612171907';
+import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612171907';
 
 export const ROUTES = [
   { name: 'notice', no: '00', label: '공지사항' },
@@ -164,7 +164,6 @@ function requestView(route, el) {
 
   const typeList = kind === 'package' ? PACKAGE_TYPES : kind === 'shoot' ? SHOOT_TYPES : kind === 'design' ? S.data.design_work_types.map((w) => w.name) : [];
   const requesters = S.data.profiles.filter((p) => p.role !== 'pending');
-  const drafts = S.data.drafts.filter((d) => !kind || d.kind === kind);
   // 패키지·촬영·디자인 작업 요청: 디자인팀·관리자는 여러 건을 체크해 한 번에 완료 처리
   const bulk = !!kind && can.work();
   const sel = bulk ? bulkSelection(el, name) : null;
@@ -176,7 +175,7 @@ function requestView(route, el) {
       <input class="input search" id="q" placeholder="제품명, 작업명, 요청번호 검색" value="${esc(f.q || '')}">
       <select class="input" id="sort">${options([['recent', '최근 요청순'], ['due', '희망 완료일순'], ['priority', '우선순위순']], f.sort)}</select>
       <div class="grow"></div>
-      ${drafts.length ? `<button class="btn" id="drafts">임시저장 ${drafts.length}</button>` : ''}
+      ${draftButton(kind)}
       <button class="btn" id="excel">엑셀 다운로드</button>
       ${kind && can.createRequest(kind) ? `<button class="btn btn-primary" id="new">+ 새 ${kind === 'package' ? '작업' : KINDS[kind].short} 요청</button>` : ''}
     </div>
@@ -227,6 +226,7 @@ function requestView(route, el) {
   };
 
   const update = () => {
+    syncDraftButton(el, kind);
     const banner = $('#fu-banner', el);
     if (banner) { banner.innerHTML = followupBanner(); bindRowClicks(banner); }
     const base = filtered();
@@ -251,7 +251,7 @@ function requestView(route, el) {
   $('#show-cancel', el).addEventListener('change', (e) => { f.cancelled = e.target.checked; update(); });
   $('#reset', el).addEventListener('click', () => { S.filters[name] = {}; if (location.hash.includes('?')) location.hash = `#/${name}`; else requestView({ name, query: {} }, el); });
   $('#new', el)?.addEventListener('click', () => openRequestForm(kind));
-  $('#drafts', el)?.addEventListener('click', () => openDraftList(kind));
+  $('[data-drafts]', el)?.addEventListener('click', () => openDraftList(kind));
   $('#excel', el).addEventListener('click', () => exportExcel(el._rows || [], kind ? KINDS[kind].label : '전체 업무', kind));
   update();
   el._update = update;

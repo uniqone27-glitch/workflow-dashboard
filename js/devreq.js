@@ -1,8 +1,9 @@
 // 08 개발요청: 대시보드 수정·보완·신규 기능·오류 요청 (모든 구성원)
-import { S, can, profileName, attachmentsOf, loadTable, ensureUrls } from './store.js?v=202612161313';
-import { ROLES } from './constants.js?v=202612161313';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable } from './ui.js?v=202612161313';
-import { openDrawer, findPanel, attachmentBlock, bindAttachments, commentsBlock, bindComments, uploadFiles, isImage } from './detail.js?v=202612161313';
+import { S, can, profileName, attachmentsOf, loadTable, ensureUrls } from './store.js?v=202612171907';
+import { ROLES } from './constants.js?v=202612171907';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable } from './ui.js?v=202612171907';
+import { openDrawer, findPanel, attachmentBlock, bindAttachments, commentsBlock, bindComments, uploadFiles, isImage } from './detail.js?v=202612171907';
+import { draftButton, openDraftList, syncDraftButton } from './forms.js?v=202612171907';
 
 export const DEV_TYPES = ['오류', '수정', '보완', '신규 기능'];
 export const DEV_AREAS = ['공통', '통합 대시보드', '패키지 디자인 요청', '촬영 요청', '디자인 작업 요청', '제품 통합 관리', '사용자 · 설정', '기타'];
@@ -17,6 +18,7 @@ const devPriTag = (p) => (p === '긴급' ? '<span class="tag warn">긴급</span>
 const devRows = () => S.data.dev_requests || [];
 const findDev = (id) => devRows().find((r) => r.id === id);
 const isOpenDev = (r) => !['완료', '보류'].includes(r.status);
+(S.draftOpeners ||= {}).dev = (d) => openDevForm(null, d);   // 임시저장 목록에서 「이어서 작성」
 const canEditDev = (r) => can.admin() || (r.requester_id === S.me.id && r.status === '접수');
 
 // ---------------------------------------------------------------- 목록 화면
@@ -27,7 +29,7 @@ export function devReqView(route, el) {
       <div><h3>대시보드 개발 요청</h3>
         <p class="muted small">대시보드를 쓰면서 불편한 점, 고쳐야 할 오류, 추가되면 좋을 기능을 자유롭게 요청하세요.
         관리자가 확인한 뒤 진행 상태와 답변을 남기면 🔔·슬랙 DM으로 알려 드립니다. 반영된 내용은 「09 패치노트」에서 확인할 수 있습니다.</p></div>
-      <button class="btn btn-primary" data-new-dev>+ 개발 요청하기</button>
+      <div class="row gap-sm">${draftButton('dev')}<button class="btn btn-primary" data-new-dev>+ 개발 요청하기</button></div>
     </div>
     <div class="toolbar">
       <div class="seg-ctl" data-seg="status"></div>
@@ -39,6 +41,7 @@ export function devReqView(route, el) {
     <div class="card table-card" id="dev-results"></div>`;
 
   const draw = () => {
+    syncDraftButton(el, 'dev');
     const base = devRows().filter((r) => (!f.type || r.req_type === f.type) && (!f.area || r.area === f.area) && (!f.mine || r.requester_id === S.me.id)
       && (!f.q || [r.code, r.title, r.body, r.answer, profileName(r.requester_id)].join(' ').toLowerCase().includes(f.q.toLowerCase())));
     const segs = [['open', '진행 중', base.filter(isOpenDev).length], ['', '전체', base.length], ...DEV_STATUSES.map((s) => [s, s, base.filter((r) => r.status === s).length])];
@@ -61,13 +64,14 @@ export function devReqView(route, el) {
     i.addEventListener(i.dataset.f === 'q' ? 'input' : 'change', i.dataset.f === 'q' ? debounce(h, 200) : h);
   });
   $('[data-new-dev]', el).addEventListener('click', () => openDevForm());
+  $('[data-drafts]', el).addEventListener('click', () => openDraftList('dev'));
   draw();
   el._update = draw;
 }
 
 // ---------------------------------------------------------------- 등록 / 수정
-export function openDevForm(edit = null) {
-  const r = edit || { req_type: '', area: '공통', priority: '보통' };
+export function openDevForm(edit = null, draft = null) {
+  const r = edit || draft?.payload || { req_type: '', area: '공통', priority: '보통' };
   let files = [];
   // 작성자·요청일자는 자동 기록 (수정 시에는 처음 등록한 사람·날짜)
   const wid = edit ? edit.requester_id : S.me.id;
@@ -90,10 +94,28 @@ export function openDevForm(edit = null) {
           <label class="dropzone"><input type="file" multiple data-dev-files><span>파일 선택 (여러 개 가능)</span></label><div class="file-list" data-dev-list></div></div>`}
       </div></div>
       <div class="modal-foot"><span class="muted small">${edit ? '' : '등록하면 담당 관리자에게 알림이 갑니다.'}</span><div class="grow"></div>
+        ${edit ? '' : '<button type="button" class="btn" data-draft>임시저장</button>'}
         <button type="button" class="btn" data-close>취소</button><button class="btn btn-primary">${edit ? '저장' : '요청 등록'}</button></div>
     </form>`, { wide: true });
   const form = $('form', m.el);
   form.addEventListener('input', () => form.classList.add('dirty'));
+  const read = () => ({
+    req_type: form.req_type.value, area: form.area.value, priority: form.priority.value || '보통',
+    title: form.title.value.trim(), body: form.body.value.trim(),
+  });
+  // 임시저장 (본인만 보임 · 첨부파일은 저장되지 않음)
+  $('[data-draft]', form)?.addEventListener('click', async () => {
+    const v = read();
+    const title = v.title || v.body.slice(0, 40) || '(제목 없음)';
+    try {
+      if (draft) await S.db.update('drafts', { id: draft.id }, { payload: v, title, updated_at: new Date().toISOString() });
+      else draft = (await S.db.insert('drafts', { kind: 'dev', title, payload: v }))[0];
+      await loadTable('drafts');
+      form.classList.remove('dirty');
+      toast('임시저장했습니다. 첨부파일은 임시저장되지 않으니 제출 전에 다시 선택하세요.');
+      S.hooks.rerender();
+    } catch (err) { toast(errMsg(err), 'error'); }
+  });
   const drawFiles = () => {
     const box = $('[data-dev-list]', form);
     if (!box) return;
@@ -103,10 +125,7 @@ export function openDevForm(edit = null) {
   $('[data-dev-files]', form)?.addEventListener('change', (e) => { files = files.concat(keepUploadable(e.target.files)); e.target.value = ''; drawFiles(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const v = {
-      req_type: form.req_type.value, area: form.area.value, priority: form.priority.value || '보통',
-      title: form.title.value.trim(), body: form.body.value.trim(),
-    };
+    const v = read();
     const missing = [!v.req_type && '요청 유형', !v.title && '제목', !v.body && '요청 내용'].filter(Boolean);
     if (missing.length) return toast(`필수 항목을 입력하세요: ${missing.join(', ')}`, 'error');
     const btn = $('.btn-primary', form);
@@ -120,6 +139,7 @@ export function openDevForm(edit = null) {
         const [row] = await S.db.insert('dev_requests', v);
         let upErr = '';
         if (files.length) await uploadFiles('dev', row.id, 'file', files).catch((e) => { upErr = e.message; });
+        if (draft) { await S.db.remove('drafts', { id: draft.id }).catch(() => {}); await loadTable('drafts'); }
         await loadTable('dev_requests');
         toast(`개발 요청을 등록했습니다. (${row.code || ''})`);
         if (upErr) toast(`요청은 등록됐지만 일부 파일을 올리지 못했습니다. 상세 화면에서 다시 첨부해 주세요. ${upErr}`, 'error');

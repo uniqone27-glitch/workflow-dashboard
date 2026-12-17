@@ -1,9 +1,10 @@
 // 02 협업 요청: 촬영·기타 업무를 위해 물류/발주팀 구성원에게 시간 협업을 요청
-import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612161313';
-import { ROLES } from './constants.js?v=202612161313';
-import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable, today } from './ui.js?v=202612161313';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612161313';
-import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612161313';
+import { S, can, profileName, loadTable, attachmentsOf, ensureUrls } from './store.js?v=202612171907';
+import { ROLES } from './constants.js?v=202612171907';
+import { $, $$, esc, fmtDate, fmtDateTime, nl, toast, errMsg, options, confirmBox, openModal, debounce, keepUploadable, today } from './ui.js?v=202612171907';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612171907';
+import { openDrawer, findPanel, commentsBlock, bindComments, attachmentBlock, bindAttachments, uploadFiles, isImage } from './detail.js?v=202612171907';
+import { draftButton, openDraftList, syncDraftButton } from './forms.js?v=202612171907';
 
 export const COLLAB_PURPOSES = ['촬영 지원', '제품 세팅·이동', '입고·검수 지원', '샘플 확인', '기타'];
 export const COLLAB_STATUSES = ['요청', '수락', '완료', '반려'];
@@ -22,6 +23,8 @@ const timeText = (r) => (r.time_start || r.time_end ? `${hhmm(r.time_start) || '
 const deptOf = (uid) => ROLES[S.data.profiles.find((p) => p.id === uid)?.role] || '';
 const assigneeText = (r) => (r.assignee_ids || []).map(profileName).join(', ');
 // 담당자 후보: 물류/발주팀 구성원 (+ 이미 배정된 사람)
+(S.draftOpeners ||= {}).collab = (d) => openCollabForm(null, d);   // 임시저장 목록에서 「이어서 작성」
+
 const logisticsMembers = (cur = []) => {
   const list = S.data.profiles.filter((p) => p.active && p.role === 'logistics').map((p) => [p.id, p.name]);
   cur.filter((id) => !list.some(([x]) => x === id)).forEach((id) => list.push([id, profileName(id)]));
@@ -38,7 +41,7 @@ export function collabView(route, el) {
       <div><h3>물류/발주팀 협업 요청</h3>
         <p class="muted small">촬영·기타 업무에 물류/발주팀의 시간 협업이 필요할 때 요청하세요. 「요청 받는 자」를 고르면 그 사람에게, 고르지 않으면 물류/발주팀 전체에 🔔·슬랙 DM 알림이 가고,
         담당자가 배정·수락되면 요청자에게 알려 드립니다.</p></div>
-      <button class="btn btn-primary" data-new-collab>+ 협업 요청하기</button>
+      <div class="row gap-sm">${draftButton('collab')}<button class="btn btn-primary" data-new-collab>+ 협업 요청하기</button></div>
     </div>
     <div class="toolbar">
       <div class="seg-ctl" data-seg="status"></div>
@@ -51,6 +54,7 @@ export function collabView(route, el) {
     <div class="card table-card" id="collab-results"></div>`;
 
   const draw = () => {
+    syncDraftButton(el, 'collab');
     const q = f.q.toLowerCase();
     const base = rows().filter((r) => (!f.purpose || r.purpose === f.purpose)
       && (!f.mine || r.requester_id === S.me.id) && (!f.assigned || (r.assignee_ids || []).includes(S.me.id))
@@ -86,13 +90,14 @@ export function collabView(route, el) {
     i.addEventListener(i.dataset.f === 'q' ? 'input' : 'change', i.dataset.f === 'q' ? debounce(h, 200) : h);
   });
   $('[data-new-collab]', el).addEventListener('click', () => openCollabForm());
+  $('[data-drafts]', el).addEventListener('click', () => openDraftList('collab'));
   draw();
   el._update = draw;
 }
 
 // ---------------------------------------------------------------- 등록 / 수정
-export function openCollabForm(edit = null) {
-  const r = edit || { purpose: '', req_date: '', location: '' };
+export function openCollabForm(edit = null, draft = null) {
+  const r = edit || draft?.payload || { purpose: '', req_date: '', location: '' };
   const wid = edit ? edit.requester_id : S.me.id;
   let files = [];
   const m = openModal(`
@@ -116,10 +121,31 @@ export function openCollabForm(edit = null) {
           <label class="dropzone"><input type="file" multiple data-collab-files><span>파일 선택 (여러 개 가능)</span></label><div class="file-list" data-collab-list></div></div>
       </div></div>
       <div class="modal-foot"><span class="muted small">${edit ? '' : '등록하면 요청 받는 자(선택하지 않으면 물류/발주팀 전체)에게 알림이 갑니다.'}</span><div class="grow"></div>
+        ${edit ? '' : '<button type="button" class="btn" data-draft>임시저장</button>'}
         <button type="button" class="btn" data-close>취소</button><button class="btn btn-primary">${edit ? '저장' : '요청 등록'}</button></div>
     </form>`, { wide: true });
   const form = $('form', m.el);
   form.addEventListener('input', () => form.classList.add('dirty'));
+  const read = () => ({
+    purpose: form.purpose.value, purpose_etc: form.purpose_etc.value.trim() || null,
+    reason: form.reason.value.trim(), req_date: form.req_date.value || null,
+    time_start: form.time_start.value || null, time_end: form.time_end.value || null,
+    location: form.location.value.trim() || null,
+    assignee_ids: $$('[data-recipient]', form).filter((c) => c.checked).map((c) => c.value),
+  });
+  // 임시저장 (본인만 보임 · 첨부파일은 저장되지 않음)
+  $('[data-draft]', form)?.addEventListener('click', async () => {
+    const v = read();
+    const title = [v.purpose === '기타' ? v.purpose_etc || '기타' : v.purpose, v.reason].filter(Boolean).join(' · ').slice(0, 60) || '(제목 없음)';
+    try {
+      if (draft) await S.db.update('drafts', { id: draft.id }, { payload: v, title, updated_at: new Date().toISOString() });
+      else draft = (await S.db.insert('drafts', { kind: 'collab', title, payload: v }))[0];
+      await loadTable('drafts');
+      form.classList.remove('dirty');
+      toast('임시저장했습니다. 첨부파일은 임시저장되지 않으니 제출 전에 다시 선택하세요.');
+      S.hooks.rerender();
+    } catch (err) { toast(errMsg(err), 'error'); }
+  });
   const drawFiles = () => {
     const box = $('[data-collab-list]', form);
     box.innerHTML = files.map((fl, i) => `<span class="file-chip">${esc(fl.name)}<button type="button" class="chip-x" data-rm="${i}" title="삭제">✕</button></span>`).join('');
@@ -128,13 +154,7 @@ export function openCollabForm(edit = null) {
   $('[data-collab-files]', form).addEventListener('change', (e) => { files = files.concat(keepUploadable(e.target.files)); e.target.value = ''; drawFiles(); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const v = {
-      purpose: form.purpose.value, purpose_etc: form.purpose_etc.value.trim() || null,
-      reason: form.reason.value.trim(), req_date: form.req_date.value || null,
-      time_start: form.time_start.value || null, time_end: form.time_end.value || null,
-      location: form.location.value.trim() || null,
-      assignee_ids: $$('[data-recipient]', form).filter((c) => c.checked).map((c) => c.value),
-    };
+    const v = read();
     const missing = [!v.purpose && '협업 목적', v.purpose === '기타' && !v.purpose_etc && '직접 입력(기타)', !v.reason && '협업 이유', !v.req_date && '요청 일자'].filter(Boolean);
     if (missing.length) return toast(`필수 항목을 입력하세요: ${missing.join(', ')}`, 'error');
     if (v.time_start && v.time_end && v.time_end <= v.time_start) return toast('요청 시간의 끝 시간이 시작 시간보다 늦어야 합니다.', 'error');
@@ -151,6 +171,7 @@ export function openCollabForm(edit = null) {
         if (files.length) {
           try { await uploadFiles('collab', row.id, 'file', files); } catch (err) { toast(`요청은 등록됐지만 파일 업로드에 실패했습니다. 상세 화면에서 다시 첨부해 주세요. (${errMsg(err)})`, 'error'); }
         }
+        if (draft) { await S.db.remove('drafts', { id: draft.id }).catch(() => {}); await loadTable('drafts'); }
         await loadTable('collab_requests');
         toast('협업 요청을 등록했습니다. 물류/발주팀에 알림이 갑니다.');
         form.classList.remove('dirty');
