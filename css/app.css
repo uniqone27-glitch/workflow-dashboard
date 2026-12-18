@@ -679,3 +679,15 @@ select.ss-native { display: none !important; }
 .nt-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .nt-btn { font-size: 12px; padding: 5px 10px; border-radius: 980px; border: 1px solid #d9dde5; background: #fff; }
 .nt-btn.pri { background: #0071e3; border-color: #0071e3; color: #fff; }
+
+/* v1.66 디자인 작업 요청서: 제품 스펙을 칸마다 자동 입력(읽기 전용) */
+.spec-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 12px; }
+.spec-boxes + .spec-boxes { margin-top: 10px; }
+.spec-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.spec-box.wide { grid-column: 1 / -1; }
+.spec-box > span { font-size: 12px; color: var(--text-2); }
+.spec-val { min-height: 36px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spec-box.wide .spec-val { white-space: normal; line-height: 1.5; }
+.spec-form .variant-view + .variant-view { margin-top: 12px; }
+.spec-form .variant-view > b { display: block; margin-bottom: 6px; font-size: 13px; }

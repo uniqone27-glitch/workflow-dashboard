@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612181947';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612181947';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612181947';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612181947';
-import { openRequestForm, openProductForm } from './forms.js?v=202612181947';
-import { launchSummary, progCell, histText } from './views.js?v=202612181947';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612181952';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612181952';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612181952';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612181952';
+import { openRequestForm, openProductForm } from './forms.js?v=202612181952';
+import { launchSummary, progCell, histText } from './views.js?v=202612181952';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -139,6 +139,27 @@ export function specSummary(p) {
     : dl(sp);
   const opts = (p.options || []).map(optionLabel).filter(Boolean);
   return `${body}${opts.length ? `<div class="small"><b>옵션</b> ${opts.map(esc).join(' · ')}</div>` : ''}`;
+}
+
+// 스펙을 칸 모양으로 (v1.66, 디자인 작업 요청서 새 양식): 제품 등록서와 같은 항목마다 칸 하나, 물류/발주팀 등록 값이 자동으로 들어감(읽기 전용)
+export function specFields(p) {
+  const cat = CATEGORY_SPECS[p.category] || [];
+  const sp = p.specs || {};
+  const has = (o, s) => o[s.key] != null && String(o[s.key]).trim() !== '';
+  // 카테고리 항목은 모두 칸으로, 예전 공통 항목은 값이 있을 때만
+  const listFor = (o) => [...cat, ...COMMON_SPECS.filter((s) => !cat.some((c) => c.key === s.key) && has(o, s))];
+  const box = (label, val, wide) => `<div class="spec-box${wide ? ' wide' : ''}"><span>${esc(label)}</span><div class="spec-val" title="${esc(val || '')}">${val ? esc(val) : '<span class="muted">-</span>'}</div></div>`;
+  const grid = (o) => `<div class="spec-boxes">${listFor(o).map((s) => box(s.label, has(o, s) ? String(o[s.key]) : '', s.wide || s.type === 'textarea')).join('')}</div>`;
+  const body = sp.option_mode === 'multi'
+    ? (sp.variants || []).map((v, i) => `<div class="variant-view"><b>${esc(v.name || `옵션 ${i + 1}`)}</b>${grid(v)}</div>`).join('')
+    : grid(sp);
+  const opts = (p.options || []).map(optionLabel).filter(Boolean);
+  const extra = [
+    opts.length ? box('옵션', opts.join(' · '), true) : '',
+    p.spec_changes?.length ? box('변경사항', p.spec_changes.map((c) => `${c.field}: ${c.before} → ${c.after}`).join(' · '), true) : '',
+    p.spec_notes ? box('특이사항', p.spec_notes, true) : '',
+  ].join('');
+  return `${body}${extra ? `<div class="spec-boxes">${extra}</div>` : ''}`;
 }
 
 export const isImage = (a) => /^image\//.test(a.mime_type || '') || /\.(png|jpe?g|gif|webp|svg)$/i.test(a.file_name);

@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612181947';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612181952';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612181947';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612181947';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612181947';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612181952';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612181952';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612181952';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -187,14 +187,11 @@ function productInfo(pid, kind, { compact = false } = {}) {
   const p = product(pid);
   if (!p) return '';
   // 디자인 작업 요청 새 양식 (v1.65): 제품 이미지와 스펙 정보만
+  // v1.66: 스펙은 항목마다 칸으로 자동 입력
   if (compact) return `
-    <div class="product-info">
+    <div class="product-info spec-form">
       ${productGallery(pid)}
-      <div class="grow">
-        ${specSummary(p)}
-        ${p.spec_changes?.length ? `<div class="small"><b>변경사항</b> ${p.spec_changes.map((c) => `${esc(c.field)}: ${esc(c.before)} → ${esc(c.after)}`).join(' · ')}</div>` : ''}
-        ${p.spec_notes ? `<div class="small"><b>특이사항</b> ${esc(p.spec_notes)}</div>` : ''}
-      </div>
+      <div class="grow">${specFields(p)}</div>
     </div>`;
   const open = requests(kind).filter((r) => r.product_id === pid && !r.cancelled && !isDone(r));
   return `

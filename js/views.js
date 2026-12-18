@@ -1,15 +1,15 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612181947';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612181947';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612181947';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612181947';
-import { openDetail, openProduct } from './detail.js?v=202612181947';
-import { devReqView } from './devreq.js?v=202612181947';
-import { collabView } from './collab.js?v=202612181947';
-import { noticeView } from './notice.js?v=202612181947';
-import { calendarView } from './calendar.js?v=202612181947';
-import { PATCH_NOTES } from './patchnotes.js?v=202612181947';
-import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612181947';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612181952';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612181952';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612181952';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612181952';
+import { openDetail, openProduct } from './detail.js?v=202612181952';
+import { devReqView } from './devreq.js?v=202612181952';
+import { collabView } from './collab.js?v=202612181952';
+import { noticeView } from './notice.js?v=202612181952';
+import { calendarView } from './calendar.js?v=202612181952';
+import { PATCH_NOTES } from './patchnotes.js?v=202612181952';
+import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612181952';
 
 export const ROUTES = [
   { name: 'notice', no: '00', label: '공지사항' },
