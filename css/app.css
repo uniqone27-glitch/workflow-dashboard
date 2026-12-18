@@ -683,6 +683,17 @@ select.ss-native { display: none !important; }
 /* v1.66 디자인 작업 요청서: 제품 스펙을 칸마다 자동 입력(읽기 전용) */
 .spec-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 12px; }
 .spec-boxes + .spec-boxes { margin-top: 10px; }
+/* v1.70 마케팅 소구 포인트(3-CORE) 표 */
+.core-wrap { overflow-x: auto; }
+.core-table { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; }
+.core-table th { text-align: left; font-size: 13px; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line-strong); }
+.core-table th small { display: block; font-size: 11px; font-weight: 400; color: var(--text-2); }
+.core-table:not(.view) th:last-child { width: 36px; }
+.core-table td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.core-table td textarea.input { height: auto; min-height: 52px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
+.core-table:not(.view) td:last-child { text-align: center; vertical-align: middle; }
+.core-table.view td { padding: 9px 8px; font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.core-set > .btn { margin-top: 8px; }
 .spec-boxes.name-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .spec-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .spec-box.wide { grid-column: 1 / -1; }

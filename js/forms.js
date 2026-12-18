@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612182035';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612182151';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612182035';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612182035';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612182035';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612182151';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612182151';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612182151';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -187,6 +187,26 @@ function productPicker(selected, { required = true, brandFilter = null, manual =
 // 디자인 작업 요청 새 양식 (v1.67): 「직접 입력」 제품 — 온라인명·유통명(한글/영문) + 카테고리 스펙을 직접 적음
 // 저장: design_requests.manual_product (jsonb). 이 칸이 데이터베이스에 생기기 전에는 「직접 입력」을 보여 주지 않음
 const manualReady = () => /[?&]demo=1/.test(location.search) || (S.data.design_requests || []).some((r) => 'manual_product' in r);
+// 마케팅 소구 포인트(3-CORE) 표 (v1.70): DB에 core_points 칸이 생긴 뒤에만 보임
+const coreReady = () => /[?&]demo=1/.test(location.search) || (S.data.design_requests || []).some((r) => 'core_points' in r);
+const CORE_COLS = [
+  ['kbf', 'KBF', 'Key Buying Factor', '예: 관리 편의성'],
+  ['pod', 'POD', 'Point of Difference', '예: 오염에 강한 특수 세라믹 상판'],
+  ['usp', 'USP', 'Unique Selling Proposition', '예: 일상의 얼룩 걱정을 덜어주는 식탁'],
+];
+const coreRows = (v) => (Array.isArray(v) && v.length ? v : [{}, {}, {}]);
+function coreSection(rows) {
+  return `<fieldset class="core-set"><legend>2. 마케팅 소구 포인트(3-CORE)</legend>
+    <div class="core-wrap"><table class="core-table">
+      <thead><tr>${CORE_COLS.map(([, a, f]) => `<th>${a}<small>${f}</small></th>`).join('')}<th></th></tr></thead>
+      <tbody>${rows.map((row, i) => `<tr>${CORE_COLS.map(([k, , , ph]) => `<td><textarea class="input" rows="2" data-core="${k}" placeholder="${i === 0 ? ph : ''}">${esc(row[k] || '')}</textarea></td>`).join('')}
+        <td><button type="button" class="chip-x" data-rm-core="${i}" title="줄 삭제">✕</button></td></tr>`).join('')}</tbody>
+    </table></div>
+    <button type="button" class="btn btn-sm" data-add-core>+ 줄 추가</button>
+  </fieldset>`;
+}
+const readCore = (root) => $$('.core-table tbody tr', root).map((tr) => Object.fromEntries(CORE_COLS.map(([k]) => [k, $(`[data-core="${k}"]`, tr).value])));
+const cleanCore = (rows) => (rows || []).map((x) => Object.fromEntries(CORE_COLS.map(([k]) => [k, String(x[k] || '').trim()]))).filter((x) => x.kbf || x.pod || x.usp);
 const MP_NAMES = [['online_name', '온라인명(한글)'], ['online_name_en', '온라인명(영문)'], ['retail_name', '유통명(한글)'], ['retail_name_en', '유통명(영문)']];
 export const mpName = (mp) => (mp && (mp.retail_name || mp.online_name || mp.retail_name_en || mp.online_name_en)) || '';
 function manualProductBlock(mp = {}) {
@@ -449,8 +469,8 @@ function requestFields(kind, r, { create, multiType }) {
   // 새 양식 (v1.64): 작업명 → 작업 유형 → 노출 플랫폼 → 사용처. 기타 노출 플랫폼 · 기획안 URL · 레퍼런스 URL 없음
   // (혹시 값이 들어 있는 요청이면 지워지지 않게 그 칸만 보여 줌)
   const keepIf = (k, html) => (r[k] ? html : '');
-  return `
-    <fieldset><legend>2. 작업 요청 내용</legend><div class="form-grid">
+  return `${coreReady() ? coreSection(coreRows(r.core_points)) : ''}
+    <fieldset><legend>3. 작업 요청 내용</legend><div class="form-grid">
       <label class="field wide"><span>작업명 <b class="req">*</b></span><input class="input" name="title" required value="${esc(r.title || '')}" placeholder="예: X프레임 책장 상세페이지"></label>
       ${typeField}
       <div class="field wide"><span>노출 플랫폼 <small class="muted">복수 선택</small></span>${checks('channels', CHANNELS, r.channels || [])}</div>
@@ -557,6 +577,7 @@ export function openRequestForm(kind, opts = {}) {
     const bSel = $('.pick [name=brand_id]', body);
     if (bSel) state.req.brand_id = bSel.value ? Number(bSel.value) : null;
     if (kind === 'design' && $('.pick [data-mp]', body)) state.mp = readManualProduct(body, state.mp);
+    if (kind === 'design' && $('.core-table', body)) state.req.core_points = readCore(body);
   };
 
   const draw = () => {
@@ -659,6 +680,20 @@ export function openRequestForm(kind, opts = {}) {
       state.req.shoot_colors = list.length ? list : [''];
       draw();
     }));
+    // 마케팅 소구 포인트: 줄 추가·삭제
+    $('[data-add-core]', body)?.addEventListener('click', () => {
+      snapshot();
+      state.req.core_points = [...coreRows(state.req.core_points), {}];
+      draw();
+      $$('.core-table tbody tr', body).pop()?.querySelector('textarea')?.focus();
+    });
+    $$('[data-rm-core]', body).forEach((b) => b.addEventListener('click', () => {
+      snapshot();
+      const list = [...coreRows(state.req.core_points)];
+      list.splice(Number(b.dataset.rmCore), 1);
+      state.req.core_points = list.length ? list : [{}];
+      draw();
+    }));
     drawFiles();
     $('[data-add-type]', body)?.addEventListener('click', async () => {
       const name = $('[data-new-type]', body).value.trim();
@@ -758,6 +793,11 @@ export function openRequestForm(kind, opts = {}) {
         if (Object.keys(nm).length) req.manual_product = nm;
         else if (edit?.manual_product) req.manual_product = null;
       } else if (edit?.manual_product) req.manual_product = null;
+      // 마케팅 소구 포인트 (v1.70): 내용 있는 줄만 저장, 기존 요청 · 칸 없음이면 보내지 않음
+      if (coreReady() && !(edit && designLegacy(edit))) {
+        const core = cleanCore(req.core_points);
+        req.core_points = core.length ? core : null;
+      } else delete req.core_points;
     }
     if (missing.length) return toast(`필수 항목을 입력하세요: ${missing.join(', ')}`, 'error');
 
@@ -863,7 +903,7 @@ function requestColumns(kind) {
   return {
     package: [...common, 'design_type', 'design_type_etc', 'package_spec', 'required_text', 'print_notes'],
     shoot: [...common, 'product_retail_name', 'product_online_name', 'product_brand_id', 'product_category', 'shoot_colors', 'purpose', 'purpose_etc', 'shoot_types', 'shoot_types_etc', 'location', 'location_etc', 'shoot_options', 'quantity', 'caution', 'desired_shoot_date'],
-    design: [...common, 'brand_id', 'shoot_request_id', 'work_type', 'title', 'purpose', 'channels', 'channels_etc', 'plan_url', 'caution', 'manual_product'],
+    design: [...common, 'brand_id', 'shoot_request_id', 'work_type', 'title', 'purpose', 'channels', 'channels_etc', 'plan_url', 'caution', 'manual_product', 'core_points'],
   }[kind];
 }
 function productColumns(p) {

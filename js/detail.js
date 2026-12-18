@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612182035';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612182035';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612182035';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612182035';
-import { openRequestForm, openProductForm } from './forms.js?v=202612182035';
-import { launchSummary, progCell, histText } from './views.js?v=202612182035';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612182151';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612182151';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612182151';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612182151';
+import { openRequestForm, openProductForm } from './forms.js?v=202612182151';
+import { launchSummary, progCell, histText } from './views.js?v=202612182151';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -443,6 +443,15 @@ function manualProductCard(mp) {
   </div></div>`;
 }
 
+// 디자인 작업 요청 마케팅 소구 포인트(3-CORE) (v1.70)
+function coreTable(rows) {
+  const cols = [['kbf', 'KBF', 'Key Buying Factor'], ['pod', 'POD', 'Point of Difference'], ['usp', 'USP', 'Unique Selling Proposition']];
+  return `<div class="core-wrap"><table class="core-table view">
+    <thead><tr>${cols.map(([, a, f]) => `<th>${a}<small>${f}</small></th>`).join('')}</tr></thead>
+    <tbody>${rows.map((x) => `<tr>${cols.map(([k]) => `<td>${x[k] ? nl(x[k]) : '<span class="muted">-</span>'}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
 function productCard(p, { specs = false } = {}) {
   if (!p) return '<div class="product-card muted">연결된 제품 없음</div>';
   return `<div class="product-card">
@@ -553,6 +562,7 @@ function renderRequest(panel, kind, id) {
     <section class="section">${kind === 'design' && !p && r.manual_product ? manualProductCard(r.manual_product)
       : p || kind !== 'shoot' ? productCard(p, { specs: kind !== 'design' }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}
       ${kind === 'design' && p && r.manual_product ? productNamesRow(p, r.manual_product) : ''}</section>
+    ${kind === 'design' && Array.isArray(r.core_points) && r.core_points.length ? `<section class="section"><h3>마케팅 소구 포인트(3-CORE)</h3>${coreTable(r.core_points)}</section>` : ''}
 
     <section class="section">
       <h3>요청 정보</h3>

@@ -3,6 +3,13 @@
 
 export const PATCH_NOTES = [
   {
+    version: 'v1.70', date: '2026-12-18', title: '디자인 작업 요청서 · 마케팅 소구 포인트',
+    items: [
+      { type: '신규', area: '05 디자인 작업 요청', text: '「2. 마케팅 소구 포인트(3-CORE)」 표를 추가했습니다. KBF(Key Buying Factor) · POD(Point of Difference) · USP(Unique Selling Proposition)를 줄마다 적고, 「+ 줄 추가」로 줄을 늘릴 수 있습니다. 적은 내용은 요청 상세 화면에 표로 보입니다.' },
+      { type: '수정', area: '05 디자인 작업 요청', text: '「작업 요청 내용」 번호를 3번으로 바꿨습니다. 이미 등록된 요청은 그대로입니다.' },
+    ],
+  },
+  {
     version: 'v1.69', date: '2026-12-18', title: '디자인 작업 요청서 · 이름 칸 정렬',
     items: [
       { type: '수정', area: '05 디자인 작업 요청', text: '제품 이름 칸을 윗줄 온라인명(한글/영문), 아랫줄 유통명(한글/영문)으로 정렬했습니다. 「직접 입력」 칸과 상세 화면도 같습니다. 이미 등록된 요청은 그대로입니다.' },
