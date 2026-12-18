@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612182027';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612182035';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612182027';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612182027';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612182027';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612182035';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612182035';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612182035';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -200,8 +200,10 @@ function manualProductBlock(mp = {}) {
   };
   return `
     <div class="product-info spec-form manual-prod"><div class="grow">
-      <div class="spec-boxes">
+      <div class="spec-boxes name-boxes">
         ${MP_NAMES.map(([k, l]) => `<label class="spec-box"><span>${l}</span><input class="input" data-mp="${k}" value="${esc(mp[k] || '')}"></label>`).join('')}
+      </div>
+      <div class="spec-boxes">
         <label class="spec-box"><span>카테고리 <small class="muted">고르면 스펙 칸이 나옵니다</small></span><select class="input" data-mp="category">${options(categoryList(mp.category), mp.category || '', { empty: '선택' })}</select></label>
       </div>
       ${list.length ? `<div class="spec-boxes">${list.map((s) => `<label class="spec-box${s.wide || s.type === 'textarea' ? ' wide' : ''}"><span>${esc(s.label)}</span>${inp(s)}</label>`).join('')}</div>` : ''}
@@ -229,7 +231,8 @@ function productNameBoxes(p, mp = {}) {
   const online = manualReady() ? `
     <label class="spec-box"><span>온라인명(한글)</span><input class="input" data-mp="online_name" value="${esc(mp.online_name ?? p.online_name ?? '')}"></label>
     <label class="spec-box"><span>온라인명(영문)</span><input class="input" data-mp="online_name_en" value="${esc(mp.online_name_en || '')}"></label>` : '';
-  return `<div class="spec-boxes">${online}${ro('유통명(한글)', p.retail_name)}${ro('유통명(영문)', p.retail_name_en)}</div>`;
+  // v1.69: 윗줄 온라인명 두 칸, 아랫줄 유통명 두 칸
+  return `<div class="spec-boxes name-boxes">${online}${ro('유통명(한글)', p.retail_name)}${ro('유통명(영문)', p.retail_name_en)}</div>`;
 }
 
 function productInfo(pid, kind, { compact = false, mp = {} } = {}) {
@@ -604,8 +607,10 @@ export function openRequestForm(kind, opts = {}) {
     bindProductSection(body, state.newProduct);
     $$('[data-mode]', body).forEach((b) => b.addEventListener('click', () => { snapshot(); state.productMode = b.dataset.mode; draw(); }));
     $('.pick [name=product_id]', body)?.addEventListener('change', () => {
+      const prevPid = state.productId;
       snapshot();
       if (kind === 'design' && state.productId) { state.req.brand_id = product(state.productId)?.brand_id; state.mp = {}; }   // 제품이 바뀌면 그 제품 이름으로 다시 채움
+      else if (kind === 'design' && prevPid) state.mp = {};   // 등록 제품 → 직접 입력: 앞 제품 이름이 남지 않게
       if (kind === 'shoot') {
         // 제품이 바뀌면 물류/발주팀 이미지 선택만 초기화 (추가 업로드한 이미지는 유지)
         delete state.req.ref_existing;

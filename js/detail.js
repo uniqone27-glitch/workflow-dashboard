@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612182027';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612182027';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612182027';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612182027';
-import { openRequestForm, openProductForm } from './forms.js?v=202612182027';
-import { launchSummary, progCell, histText } from './views.js?v=202612182027';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612182035';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612182035';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612182035';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612182035';
+import { openRequestForm, openProductForm } from './forms.js?v=202612182035';
+import { launchSummary, progCell, histText } from './views.js?v=202612182035';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -428,15 +428,17 @@ function fields(rows) {
 // 디자인 작업 요청: 등록 제품 + 요청서에 적은 온라인명 (v1.68)
 function productNamesRow(p, mp) {
   const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', p.retail_name], ['유통명(영문)', p.retail_name_en]];
-  return `<div class="spec-form" style="margin-top:12px"><div class="spec-boxes">${names.map(([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`).join('')}</div></div>`;
+  return `<div class="spec-form" style="margin-top:12px"><div class="spec-boxes name-boxes">${names.map(([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`).join('')}</div></div>`;
 }
 
 // 디자인 작업 요청 「직접 입력」 제품 (v1.67)
 function manualProductCard(mp) {
-  const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', mp.retail_name], ['유통명(영문)', mp.retail_name_en], ['카테고리', mp.category]];
+  const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', mp.retail_name], ['유통명(영문)', mp.retail_name_en]];
+  const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
   return `<div class="product-card spec-form"><div class="grow">
     <div class="muted small">등록되지 않은 제품 (직접 입력)</div>
-    <div class="spec-boxes">${names.map(([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`).join('')}</div>
+    <div class="spec-boxes name-boxes">${names.map(box).join('')}</div>
+    <div class="spec-boxes">${box(['카테고리', mp.category])}</div>
     ${mp.category || mp.spec_notes ? `<div style="margin-top:10px">${specFields({ category: mp.category, specs: mp.specs || {}, spec_notes: mp.spec_notes })}</div>` : ''}
   </div></div>`;
 }
