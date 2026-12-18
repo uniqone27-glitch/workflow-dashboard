@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612171907';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612171907';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612171907';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612171907';
-import { openRequestForm, openProductForm } from './forms.js?v=202612171907';
-import { launchSummary, progCell, histText } from './views.js?v=202612171907';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612181444';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612181444';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612181444';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612181444';
+import { openRequestForm, openProductForm } from './forms.js?v=202612181444';
+import { launchSummary, progCell, histText } from './views.js?v=202612181444';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 

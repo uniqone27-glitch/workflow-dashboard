@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612171907';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612181444';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612171907';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612171907';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612171907';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612181444';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612181444';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612181444';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -176,7 +176,7 @@ function productPicker(selected, { required = true, brandFilter = null, manual =
   const byBrand = {};
   list.forEach((p) => { (byBrand[brandName(p.brand_id)] ||= []).push(p); });
   return `<select class="input" name="product_id" ${required ? 'required' : ''}>
-    <option value="">${required ? '제품을 선택하세요' : '연관 제품 없음'}</option>
+    <option value="">${required ? '제품을 선택하세요' : '선택'}</option>
     ${Object.entries(byBrand).map(([b, ps]) => `<optgroup label="${esc(b)}">${ps.map((p) => `
       <option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(pname(p))} · ${esc(p.category)} · ${esc(p.product_kind)}</option>`).join('')}</optgroup>`).join('')}
     ${manual ? `<option value="__manual" ${selected === '__manual' ? 'selected' : ''}>직접 입력</option>` : ''}
@@ -502,9 +502,9 @@ export function openRequestForm(kind, opts = {}) {
           : '<p class="muted small">물류/발주팀이 등록한 제품을 선택하면 사양과 유통 제품명이 자동으로 표시됩니다. 목록에 없으면 「직접 입력」을 고르세요.</p>'}</fieldset>`;
     } else {
       const brands = S.data.brands.filter((b) => b.active || String(b.id) === String(state.req.brand_id));
-      top = `<fieldset class="pick"><legend>브랜드 · 연관 제품</legend><div class="form-grid">
+      top = `<fieldset class="pick"><legend>1. 브랜드·제품</legend><div class="form-grid">
         <label class="field"><span>브랜드 <b class="req">*</b></span><select class="input" name="brand_id" required>${options(brands.map((b) => [String(b.id), b.name]), String(state.req.brand_id ?? ''), { empty: '선택' })}</select></label>
-        <label class="field"><span>연관 제품 <small class="muted">선택사항</small></span>${productPicker(state.productId, { required: false, brandFilter: state.req.brand_id })}</label>
+        <label class="field"><span>제품(선택사항)</span>${productPicker(state.productId, { required: false, brandFilter: state.req.brand_id })}</label>
         </div>${state.productId ? productInfo(state.productId, 'design') : ''}</fieldset>`;
     }
     body.innerHTML = `${top}<div class="req-fields">${requestFields(kind, state.req, { create, multiType: create ? opts.multiType : null })}</div>`;
