@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612181952';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612181952';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612181952';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612181952';
-import { openRequestForm, openProductForm } from './forms.js?v=202612181952';
-import { launchSummary, progCell, histText } from './views.js?v=202612181952';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612182004';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612182004';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612182004';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612182004';
+import { openRequestForm, openProductForm } from './forms.js?v=202612182004';
+import { launchSummary, progCell, histText } from './views.js?v=202612182004';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -425,6 +425,16 @@ function fields(rows) {
   return `<dl class="fields">${rows.filter(Boolean).map(([k, v, wide]) => `<div class="${wide ? 'wide' : ''}"><dt>${k}</dt><dd>${v === '' || v === null || v === undefined ? '-' : v}</dd></div>`).join('')}</dl>`;
 }
 
+// 디자인 작업 요청 「직접 입력」 제품 (v1.67)
+function manualProductCard(mp) {
+  const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', mp.retail_name], ['유통명(영문)', mp.retail_name_en], ['카테고리', mp.category]];
+  return `<div class="product-card spec-form"><div class="grow">
+    <div class="muted small">등록되지 않은 제품 (직접 입력)</div>
+    <div class="spec-boxes">${names.map(([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`).join('')}</div>
+    ${mp.category || mp.spec_notes ? `<div style="margin-top:10px">${specFields({ category: mp.category, specs: mp.specs || {}, spec_notes: mp.spec_notes })}</div>` : ''}
+  </div></div>`;
+}
+
 function productCard(p, { specs = false } = {}) {
   if (!p) return '<div class="product-card muted">연결된 제품 없음</div>';
   return `<div class="product-card">
@@ -532,7 +542,8 @@ function renderRequest(panel, kind, id) {
     </div>
     ${r.cancelled ? `<div class="notice">취소된 요청입니다.${r.cancel_reason ? ` 사유: ${esc(r.cancel_reason)}` : ''}</div>` : ''}
 
-    <section class="section">${p || kind !== 'shoot' ? productCard(p, { specs: kind !== 'design' }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}</section>
+    <section class="section">${kind === 'design' && !p && r.manual_product ? manualProductCard(r.manual_product)
+      : p || kind !== 'shoot' ? productCard(p, { specs: kind !== 'design' }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}</section>
 
     <section class="section">
       <h3>요청 정보</h3>

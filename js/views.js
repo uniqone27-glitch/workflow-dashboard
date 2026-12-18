@@ -1,15 +1,15 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612181952';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612181952';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612181952';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612181952';
-import { openDetail, openProduct } from './detail.js?v=202612181952';
-import { devReqView } from './devreq.js?v=202612181952';
-import { collabView } from './collab.js?v=202612181952';
-import { noticeView } from './notice.js?v=202612181952';
-import { calendarView } from './calendar.js?v=202612181952';
-import { PATCH_NOTES } from './patchnotes.js?v=202612181952';
-import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612181952';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612182004';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612182004';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612182004';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612182004';
+import { openDetail, openProduct } from './detail.js?v=202612182004';
+import { devReqView } from './devreq.js?v=202612182004';
+import { collabView } from './collab.js?v=202612182004';
+import { noticeView } from './notice.js?v=202612182004';
+import { calendarView } from './calendar.js?v=202612182004';
+import { PATCH_NOTES } from './patchnotes.js?v=202612182004';
+import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612182004';
 
 export const ROUTES = [
   { name: 'notice', no: '00', label: '공지사항' },
@@ -217,7 +217,7 @@ function requestView(route, el) {
       if (f.special === 'week' && !dueThisWeek(r)) return false;
       if (f.special === 'mine' && !isAssignee(r, S.me.id) && r.requester_id !== S.me.id) return false;
       if (q) {
-        const hay = [r.code, requestTitle(r), p?.online_name, p?.retail_name, p?.retail_name_en, r.product_retail_name, r.product_online_name, requestType(r), profileName(r.requester_id), assigneeNames(r)].join(' ').toLowerCase();
+        const hay = [r.code, requestTitle(r), p?.online_name, p?.retail_name, p?.retail_name_en, r.product_retail_name, r.product_online_name, r.manual_product?.retail_name, r.manual_product?.online_name, r.manual_product?.retail_name_en, r.manual_product?.online_name_en, requestType(r), profileName(r.requester_id), assigneeNames(r)].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -277,7 +277,7 @@ function requestTable(list, showKind, kind = null, sel = null) {
         ${showKind ? `<td>${KINDS[r._kind].short}</td>` : ''}
         <td>${esc(requestBrand(r))}</td>
         ${named ? `<td class="title-cell"><strong>${esc(retail(r))}</strong></td><td class="title-cell">${retailEn(r) ? esc(retailEn(r)) : dash}</td>${shoot ? `<td class="title-cell">${shootColors(r).length ? esc(shootColors(r).join(', ')) : dash}</td><td>${requestCategory(r) ? esc(requestCategory(r)) : dash}</td>` : ''}`
-          : `<td class="title-cell"><strong>${esc(requestTitle(r))}</strong>${r._kind === 'design' && r.product_id ? `<small>${esc(pname(product(r.product_id)))}</small>` : ''}</td>`}
+          : `<td class="title-cell"><strong>${esc(requestTitle(r))}</strong>${r._kind === 'design' && r.product_id ? `<small>${esc(pname(product(r.product_id)))}</small>` : r._kind === 'design' && r.manual_product ? `<small>${esc(r.manual_product.retail_name || r.manual_product.online_name || '')} (직접 입력)</small>` : ''}</td>`}
         <td>${esc(requestType(r))}</td>
         <td>${esc(requestDept(r))}</td>
         <td>${esc(profileName(r.requester_id))}</td>

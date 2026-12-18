@@ -264,7 +264,7 @@ export const FIELD_LABELS = {
   shoot_types: '촬영 유형', shoot_types_etc: '촬영 유형(기타)', location: '촬영 장소', location_etc: '촬영 장소(기타)',
   shoot_options: '촬영 옵션', quantity: '촬영 최소 수량', caution: '유의사항', desired_shoot_date: '촬영 희망일',
   work_type: '작업 유형', title: '작업명', channels: '노출 플랫폼', channels_etc: '노출 플랫폼(기타)',
-  plan_url: '기획안 URL', brand_id: '브랜드', product_id: '제품', shoot_request_id: '연결 촬영',
+  plan_url: '기획안 URL', manual_product: '직접 입력 제품', brand_id: '브랜드', product_id: '제품', shoot_request_id: '연결 촬영',
   online_name: '온라인 제품명', retail_name: '유통 제품명(한글)', sku: '제품 코드/SKU', category: '카테고리',
   product_kind: '요청 구분', arrival_date: '입고 예정일', arrival_qty: '입고 예정 수량(옵션 총 수량 합계)', specs: '상세 사양', options: '옵션',
   spec_changes: '사양 변경사항', spec_notes: '추가 설명', followup: '후속 업무', shoot_needed: '촬영 필요',

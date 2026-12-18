@@ -250,6 +250,7 @@ create table public.design_requests (
   reference_url     text,
   caution           text,
   request_note      text,
+  manual_product    jsonb,                         -- 「직접 입력」 제품 정보 (v1.67)
   priority          text not null default '보통' check (priority in ('긴급','높음','보통','낮음')),
   due_date          date,
   requester_id      uuid references public.profiles(id) default auth.uid(),

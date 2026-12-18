@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612181952';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612182004';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612181952';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612181952';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612181952';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612182004';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612182004';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612182004';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -171,16 +171,56 @@ function readProductSection(root) {
 }
 
 // ---------------------------------------------------------------- 제품 선택 / 자동 표시
-function productPicker(selected, { required = true, brandFilter = null, manual = false } = {}) {
+function productPicker(selected, { required = true, brandFilter = null, manual = false, flat = false } = {}) {
   const list = S.data.products.filter((p) => !brandFilter || String(p.brand_id) === String(brandFilter));
   const byBrand = {};
   list.forEach((p) => { (byBrand[brandName(p.brand_id)] ||= []).push(p); });
   return `<select class="input" name="product_id" ${required ? 'required' : ''}>
     <option value="">${required ? '제품을 선택하세요' : '선택'}</option>
-    ${Object.entries(byBrand).map(([b, ps]) => `<optgroup label="${esc(b)}">${ps.map((p) => `
+    ${flat ? list.map((p) => `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(pname(p))} · ${esc(p.category)} · ${esc(p.product_kind)}</option>`).join('')
+      : Object.entries(byBrand).map(([b, ps]) => `<optgroup label="${esc(b)}">${ps.map((p) => `
       <option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(pname(p))} · ${esc(p.category)} · ${esc(p.product_kind)}</option>`).join('')}</optgroup>`).join('')}
     ${manual ? `<option value="__manual" ${selected === '__manual' ? 'selected' : ''}>직접 입력</option>` : ''}
   </select>`;
+}
+
+// 디자인 작업 요청 새 양식 (v1.67): 「직접 입력」 제품 — 온라인명·유통명(한글/영문) + 카테고리 스펙을 직접 적음
+// 저장: design_requests.manual_product (jsonb). 이 칸이 데이터베이스에 생기기 전에는 「직접 입력」을 보여 주지 않음
+const manualReady = () => /[?&]demo=1/.test(location.search) || (S.data.design_requests || []).some((r) => 'manual_product' in r);
+const MP_NAMES = [['online_name', '온라인명(한글)'], ['online_name_en', '온라인명(영문)'], ['retail_name', '유통명(한글)'], ['retail_name_en', '유통명(영문)']];
+export const mpName = (mp) => (mp && (mp.retail_name || mp.online_name || mp.retail_name_en || mp.online_name_en)) || '';
+function manualProductBlock(mp = {}) {
+  const sp = mp.specs || {};
+  const list = CATEGORY_SPECS[mp.category] || [];
+  const inp = (s) => {
+    const v = sp[s.key] || '';
+    if (s.options) return `<select class="input" data-mspec="${s.key}">${options(s.options, v, { empty: '선택' })}</select>`;
+    if (s.type === 'textarea' || s.wide) return `<textarea class="input" rows="2" data-mspec="${s.key}">${esc(v)}</textarea>`;
+    return `<input class="input" data-mspec="${s.key}" value="${esc(v)}">`;
+  };
+  return `
+    <div class="product-info spec-form manual-prod"><div class="grow">
+      <div class="spec-boxes">
+        ${MP_NAMES.map(([k, l]) => `<label class="spec-box"><span>${l}</span><input class="input" data-mp="${k}" value="${esc(mp[k] || '')}"></label>`).join('')}
+        <label class="spec-box"><span>카테고리 <small class="muted">고르면 스펙 칸이 나옵니다</small></span><select class="input" data-mp="category">${options(categoryList(mp.category), mp.category || '', { empty: '선택' })}</select></label>
+      </div>
+      ${list.length ? `<div class="spec-boxes">${list.map((s) => `<label class="spec-box${s.wide || s.type === 'textarea' ? ' wide' : ''}"><span>${esc(s.label)}</span>${inp(s)}</label>`).join('')}</div>` : ''}
+      <div class="spec-boxes"><label class="spec-box wide"><span>특이사항</span><textarea class="input" rows="2" data-mp="spec_notes">${esc(mp.spec_notes || '')}</textarea></label></div>
+      <p class="muted small">등록되지 않은 제품입니다. 온라인명·유통명 중 하나 이상과 아는 스펙을 적어 주세요.</p>
+    </div></div>`;
+}
+function readManualProduct(root, prev = {}) {
+  const mp = { ...prev, specs: { ...(prev.specs || {}) } };
+  $$('[data-mp]', root).forEach((i) => { mp[i.dataset.mp] = i.value.trim(); });
+  $$('[data-mspec]', root).forEach((i) => { mp.specs[i.dataset.mspec] = i.value.trim(); });
+  return mp;
+}
+function cleanManualProduct(mp = {}) {
+  const list = (CATEGORY_SPECS[mp.category] || []).map((s) => s.key);
+  const specs = Object.fromEntries(Object.entries(mp.specs || {}).filter(([k, v]) => list.includes(k) && v));
+  const out = Object.fromEntries(Object.entries(mp).filter(([k, v]) => k !== 'specs' && v));
+  if (Object.keys(specs).length) out.specs = specs;
+  return out;
 }
 
 function productInfo(pid, kind, { compact = false } = {}) {
@@ -455,6 +495,10 @@ export function openRequestForm(kind, opts = {}) {
   // 수정 화면: 이 요청의 기존 첨부 (패키지는 제품 이미지 포함)
   const existingAtts = () => (edit ? [...attachmentsOf(kind, edit.id), ...(kind === 'package' ? productImages(edit.product_id) : [])] : [])
     .filter((a) => !state.removeAtt.has(a.id));
+  if (kind === 'design') {
+    state.manual = draftPayload.manual ?? !!edit?.manual_product;
+    state.mp = draftPayload.mp || edit?.manual_product || {};
+  }
   if (kind === 'design' && create && !state.req.brand_id && state.productId) state.req.brand_id = product(state.productId)?.brand_id;
   if (kind === 'design' && create && !state.req.title && state.productId && opts.multiType) state.req.title = pname(product(state.productId));
   if (kind === 'shoot') {
@@ -493,13 +537,14 @@ export function openRequestForm(kind, opts = {}) {
     if (rf) state.req = { ...state.req, ...readForm(rf), ...readPkgState(rf) };
     const pSel = $('.pick [name=product_id]', body);
     if (pSel) {
-      state.manual = kind === 'shoot' && pSel.value === '__manual';
+      state.manual = (kind === 'shoot' || kind === 'design') && pSel.value === '__manual';
       state.productId = state.manual ? null : pSel.value || null;
     }
     $$('.prod-names [name]', body).forEach((i) => { state.req[i.name] = i.value.trim(); });
     if ($('.color-rows', body)) state.req.shoot_colors = $$('[data-color]', body).map((i) => i.value.trim());
     const bSel = $('.pick [name=brand_id]', body);
     if (bSel) state.req.brand_id = bSel.value ? Number(bSel.value) : null;
+    if (kind === 'design' && $('.manual-prod', body)) state.mp = readManualProduct(body, state.mp);
   };
 
   const draw = () => {
@@ -536,10 +581,14 @@ export function openRequestForm(kind, opts = {}) {
           : '<p class="muted small">물류/발주팀이 등록한 제품을 선택하면 사양과 유통 제품명이 자동으로 표시됩니다. 목록에 없으면 「직접 입력」을 고르세요.</p>'}</fieldset>`;
     } else {
       const brands = S.data.brands.filter((b) => b.active || String(b.id) === String(state.req.brand_id));
+      const legacy = !!(edit && designLegacy(edit));
+      // 새 양식: 제품 목록에 브랜드 묶음 이름 없음 + 「직접 입력」 (v1.67)
+      const canManual = !legacy && (manualReady() || state.manual);
+      const picked = state.manual && canManual ? '__manual' : state.productId;
       top = `<fieldset class="pick"><legend>1. 브랜드·제품</legend><div class="form-grid">
         <label class="field"><span>브랜드 <b class="req">*</b></span><select class="input" name="brand_id" required>${options(brands.map((b) => [String(b.id), b.name]), String(state.req.brand_id ?? ''), { empty: '선택' })}</select></label>
-        <label class="field"><span>제품(선택사항)</span>${productPicker(state.productId, { required: false, brandFilter: state.req.brand_id })}</label>
-        </div>${state.productId ? productInfo(state.productId, 'design', { compact: !(edit && designLegacy(edit)) }) : ''}</fieldset>`;
+        <label class="field"><span>제품(선택사항)</span>${productPicker(picked, { required: false, brandFilter: state.req.brand_id, flat: !legacy, manual: canManual })}</label>
+        </div>${state.productId ? productInfo(state.productId, 'design', { compact: !legacy }) : picked === '__manual' ? manualProductBlock(state.mp) : ''}</fieldset>`;
     }
     body.innerHTML = `${top}<div class="req-fields">${requestFields(kind, state.req, { create, multiType: create ? opts.multiType : null })}</div>`;
     opts.multiType = null;
@@ -570,6 +619,7 @@ export function openRequestForm(kind, opts = {}) {
       }
       draw();
     });
+    $('[data-mp=category]', body)?.addEventListener('change', () => { snapshot(); draw(); });
     $('.pick [name=brand_id]', body)?.addEventListener('change', () => {
       snapshot();
       if (state.productId && String(product(state.productId)?.brand_id) !== String(state.req.brand_id)) state.productId = null;
@@ -645,8 +695,8 @@ export function openRequestForm(kind, opts = {}) {
   // 임시저장 (서버에 본인 전용으로 저장)
   $('[data-draft]', m.el)?.addEventListener('click', async () => {
     snapshot();
-    const title = state.newProduct?.retail_name || state.newProduct?.online_name || (state.productId && pname(product(state.productId))) || state.req.title || '(제목 없음)';
-    const payload = { productMode: state.productMode, productId: state.productId, manual: state.manual, newProduct: state.newProduct, req: state.req };
+    const title = state.newProduct?.retail_name || state.newProduct?.online_name || (state.productId && pname(product(state.productId))) || state.req.title || (state.manual && mpName(state.mp)) || '(제목 없음)';
+    const payload = { productMode: state.productMode, productId: state.productId, manual: state.manual, newProduct: state.newProduct, req: state.req, mp: state.mp };
     try {
       if (opts.draft) await S.db.update('drafts', { id: opts.draft.id }, { payload, title, updated_at: new Date().toISOString() });
       else opts.draft = (await S.db.insert('drafts', { kind, title, payload }))[0];
@@ -682,6 +732,14 @@ export function openRequestForm(kind, opts = {}) {
     if (create && kind === 'design' && !(req.work_types || []).length) missing.push('작업 유형');
     // 사용처 필수 (v1.61): 사용처가 없던 예전 요청을 수정할 때는 비워 둬도 저장됨 (기존 제작 목적 글 보존)
     if (kind === 'design' && !(req.usage || []).length && (create || usageOf(edit.purpose).length)) missing.push('사용처');
+    // 직접 입력 제품 (v1.67)
+    if (kind === 'design') {
+      if (state.manual) {
+        const mp = cleanManualProduct(state.mp);
+        if (!mpName(mp)) missing.push('제품명(온라인명 또는 유통명)');
+        req.manual_product = mp;
+      } else if (edit?.manual_product) req.manual_product = null;
+    }
     if (missing.length) return toast(`필수 항목을 입력하세요: ${missing.join(', ')}`, 'error');
 
     const btn = $('button[type=submit]', m.el);
@@ -786,7 +844,7 @@ function requestColumns(kind) {
   return {
     package: [...common, 'design_type', 'design_type_etc', 'package_spec', 'required_text', 'print_notes'],
     shoot: [...common, 'product_retail_name', 'product_online_name', 'product_brand_id', 'product_category', 'shoot_colors', 'purpose', 'purpose_etc', 'shoot_types', 'shoot_types_etc', 'location', 'location_etc', 'shoot_options', 'quantity', 'caution', 'desired_shoot_date'],
-    design: [...common, 'brand_id', 'shoot_request_id', 'work_type', 'title', 'purpose', 'channels', 'channels_etc', 'plan_url', 'caution'],
+    design: [...common, 'brand_id', 'shoot_request_id', 'work_type', 'title', 'purpose', 'channels', 'channels_etc', 'plan_url', 'caution', 'manual_product'],
   }[kind];
 }
 function productColumns(p) {
