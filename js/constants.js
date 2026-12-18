@@ -48,6 +48,10 @@ export const SHOOT_PURPOSES = ['신제품 론칭', '제품 리뉴얼', '영상 �
 export const SHOOT_TYPES = ['호리존 촬영', '콘셉트 촬영(세트장 연출)', '제품 디테일 촬영', '영상 촬영', '기타'];
 export const SHOOT_LOCATIONS = ['외부 스튜디오', '쇼룸', '기타'];
 // 디자인 작업 요청 「사용처」 (v1.60): 기존 purpose 칸에 '이커머스팀, 유통' 형태로 저장
+// 디자인 작업 요청서 새 양식 (v1.64): 이 시각 이후 등록된 요청부터 새 양식.
+// 그 전에 등록된 요청은 수정 창·상세 화면 모두 예전 양식 그대로 (기존 요청 내용 보존)
+export const DESIGN_V2_FROM = '2026-12-18T06:20:00Z';
+export const designLegacy = (r) => !!r?.created_at && new Date(r.created_at) < new Date(DESIGN_V2_FROM);
 export const USAGES = ['이커머스팀', '유통'];
 // 저장된 값이 사용처면 목록으로, v1.60 전의 「제작 목적」 글이면 빈 목록
 export const usageOf = (v) => {

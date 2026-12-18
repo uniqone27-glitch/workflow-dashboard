@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612181444';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612181520';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames } from './constants.js?v=202612181444';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612181444';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612181444';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612181520';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612181520';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary } from './detail.js?v=202612181520';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -382,6 +382,33 @@ function requestFields(kind, r, { create, multiType }) {
   // design
   const types = S.data.design_work_types.map((w) => w.name);
   const shoots = requests('shoot').filter((x) => r.product_id && x.product_id === r.product_id && !x.cancelled);
+  // 기존 요청(새 양식 전 등록) 수정: 예전 양식 그대로
+  if (!create && designLegacy(r)) return designFieldsLegacy(r, types, shoots, files, pr);
+  const typeField = create ? `<div class="field wide"><span>작업 유형 <b class="req">*</b> <small class="muted">${MULTI_TYPE_HINT}</small></span>${checks('work_types', types, multiType || r.work_types || (r.work_type ? [r.work_type] : []))}
+          ${['admin', 'brand'].includes(S.me.role) ? '<div class="row gap-sm"><input class="input input-sm" data-new-type placeholder="새 작업 유형"><button type="button" class="btn btn-sm" data-add-type>유형 추가</button></div>' : ''}</div>`
+    : `<label class="field"><span>작업 유형 <b class="req">*</b></span><select class="input" name="work_type">${options(types.includes(r.work_type) ? types : [r.work_type, ...types], r.work_type)}</select></label>`;
+  // 새 양식 (v1.64): 작업명 → 작업 유형 → 노출 플랫폼 → 사용처. 기타 노출 플랫폼 · 기획안 URL · 레퍼런스 URL 없음
+  // (혹시 값이 들어 있는 요청이면 지워지지 않게 그 칸만 보여 줌)
+  const keepIf = (k, html) => (r[k] ? html : '');
+  return `
+    <fieldset><legend>2. 작업 요청 내용</legend><div class="form-grid">
+      <label class="field wide"><span>작업명 <b class="req">*</b></span><input class="input" name="title" required value="${esc(r.title || '')}" placeholder="예: X프레임 책장 상세페이지"></label>
+      ${typeField}
+      <div class="field wide"><span>노출 플랫폼 <small class="muted">복수 선택</small></span>${checks('channels', CHANNELS, r.channels || [])}</div>
+      ${keepIf('channels_etc', `<label class="field wide"><span>기타 노출 플랫폼</span><input class="input" name="channels_etc" value="${esc(r.channels_etc || '')}"></label>`)}
+      <div class="field wide"><span>사용처 <b class="req">*</b> <small class="muted">복수 선택</small></span>${checks('usage', USAGES, r.usage || usageOf(r.purpose))}</div>
+      ${shoots.length ? `<label class="field wide"><span>연결 촬영 요청</span><select class="input" name="shoot_request_id">${options(shoots.map((x) => [x.id, `${x.code} · ${(x.shoot_types || []).join(', ')} · ${x.status}`]), r.shoot_request_id, { empty: '연결 안 함' })}</select></label>` : ''}
+      ${keepIf('plan_url', `<label class="field wide"><span>기획안 URL</span><input class="input" name="plan_url" value="${esc(r.plan_url || '')}"></label>`)}
+      ${keepIf('reference_url', `<label class="field wide"><span>레퍼런스 URL</span><input class="input" name="reference_url" value="${esc(r.reference_url || '')}"></label>`)}
+      ${files}
+      <label class="field wide"><span>디자인 유의사항</span><textarea class="input" rows="2" name="caution">${esc(r.caution || '')}</textarea></label>
+    </div></fieldset>
+    <fieldset><legend>일정 및 우선순위</legend><div class="form-grid">${pr}</div></fieldset>`;
+}
+
+// 기존 디자인 작업 요청(새 양식 전 등록)의 수정 창 — v1.63 양식 그대로
+function designFieldsLegacy(r, types, shoots, files, pr) {
+  const create = false, multiType = null;
   return `
     <fieldset><legend>디자인 작업 요청 내용</legend><div class="form-grid">
       ${create ? `<div class="field wide"><span>작업 유형 <b class="req">*</b> <small class="muted">${MULTI_TYPE_HINT}</small></span>${checks('work_types', types, multiType || r.work_types || (r.work_type ? [r.work_type] : []))}
