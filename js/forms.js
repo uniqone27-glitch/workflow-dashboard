@@ -1,8 +1,8 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612182151';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612210849';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612182151';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612182151';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612182151';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612210849';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612210849';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612210849';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -194,7 +194,8 @@ const CORE_COLS = [
   ['pod', 'POD', 'Point of Difference', '예: 오염에 강한 특수 세라믹 상판'],
   ['usp', 'USP', 'Unique Selling Proposition', '예: 일상의 얼룩 걱정을 덜어주는 식탁'],
 ];
-const coreRows = (v) => (Array.isArray(v) && v.length ? v : [{}, {}, {}]);
+// v1.71: 촬영 컬러처럼 빈 줄 1개로 시작, 「+ 줄 추가」로 늘림
+const coreRows = (v) => (Array.isArray(v) && v.length ? v : [{}]);
 function coreSection(rows) {
   return `<fieldset class="core-set"><legend>2. 마케팅 소구 포인트(3-CORE)</legend>
     <div class="core-wrap"><table class="core-table">

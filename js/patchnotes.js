@@ -3,6 +3,12 @@
 
 export const PATCH_NOTES = [
   {
+    version: 'v1.71', date: '2026-12-21', title: '디자인 작업 요청서 · 소구 포인트 표 빈 줄',
+    items: [
+      { type: '수정', area: '05 디자인 작업 요청', text: '마케팅 소구 포인트(3-CORE) 표가 빈 줄 1개로 시작합니다. 줄이 더 필요하면 「+ 줄 추가」를 누르세요. (촬영 컬러 칸과 같은 방식)' },
+    ],
+  },
+  {
     version: 'v1.70', date: '2026-12-18', title: '디자인 작업 요청서 · 마케팅 소구 포인트',
     items: [
       { type: '신규', area: '05 디자인 작업 요청', text: '「2. 마케팅 소구 포인트(3-CORE)」 표를 추가했습니다. KBF(Key Buying Factor) · POD(Point of Difference) · USP(Unique Selling Proposition)를 줄마다 적고, 「+ 줄 추가」로 줄을 늘릴 수 있습니다. 적은 내용은 요청 상세 화면에 표로 보입니다.' },
