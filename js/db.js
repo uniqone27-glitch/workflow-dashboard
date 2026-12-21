@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS } from './constants.js?v=202612210849';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, THUMB_SUFFIX, thumbPathOf } from './constants.js?v=202612210934';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -11,6 +11,22 @@ export const TABLES = [
   'attachments', 'comments', 'history', 'notifications', 'notification_reads', 'drafts',
 ];
 const BUCKET = 'files';
+
+// 이미지 주소 재사용 (v1.72): 서명 주소를 이 브라우저에 보관해 두고 만료 전까지 같은 주소를 씀
+//  → 새로 고침·다시 접속해도 브라우저가 이미 받은 사진을 다시 받지 않음 (저장소 전송량 절약)
+const URL_TTL = 60 * 60 * 12;                 // 서명 주소 유효 12시간
+const URL_KEEP_MS = 1000 * 60 * 60 * 11;      // 11시간까지만 재사용 (만료 1시간 전 교체)
+const MISS_KEEP_MS = 1000 * 60 * 60 * 24;     // 없는 미리보기 파일은 하루 동안 다시 묻지 않음
+const URL_CACHE_KEY = 'fbg-url-cache-v1';
+function readUrlCache() {
+  try { return JSON.parse(localStorage.getItem(URL_CACHE_KEY) || '{}') || {}; } catch { return {}; }
+}
+function writeUrlCache(c) {
+  const now = Date.now();
+  const kept = Object.fromEntries(Object.entries(c).filter(([, v]) => v && v.x > now));
+  try { localStorage.setItem(URL_CACHE_KEY, JSON.stringify(kept)); } catch { /* 저장 공간 부족 등: 캐시 없이 동작 */ }
+}
+export function clearUrlCache() { try { localStorage.removeItem(URL_CACHE_KEY); } catch { /* 무시 */ } }
 
 function check({ data, error }) {
   if (error) throw error;
@@ -63,7 +79,7 @@ export function supabaseBackend(url, anonKey) {
       async signUp(email, password, name) {
         return check(await sb.auth.signUp({ email, password, options: { data: { name } } }));
       },
-      async signOut() { await sb.auth.signOut(); },
+      async signOut() { clearUrlCache(); await sb.auth.signOut(); },
       onChange(cb) { sb.auth.onAuthStateChange((event, session) => cb(event, session?.user ?? null)); },
       async resetPassword(email) {
         check(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
@@ -102,21 +118,34 @@ export function supabaseBackend(url, anonKey) {
       if (!rows.length) throw new Error('삭제 권한이 없거나 대상을 찾을 수 없습니다.');
     },
     async upload(path, file) {
-      check(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false }));
+      // 올린 파일은 바뀌지 않으므로(같은 경로 덮어쓰기 없음) 브라우저가 30일간 보관해도 됨 (v1.72)
+      check(await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false, cacheControl: '2592000' }));
       return path;
     },
     async signedUrls(paths) {
       if (!paths.length) return {};
-      const data = check(await sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 6));
+      const now = Date.now();
+      const cache = readUrlCache();
       const out = {};
-      data.forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; });
+      const need = [];
+      paths.forEach((p) => {
+        const c = cache[p];
+        if (c && c.x > now) { if (c.u) out[p] = c.u; } else need.push(p);
+      });
+      if (need.length) {
+        const data = check(await sb.storage.from(BUCKET).createSignedUrls(need, URL_TTL));
+        data.forEach((d) => { if (d.signedUrl) { out[d.path] = d.signedUrl; cache[d.path] = { u: d.signedUrl, x: now + URL_KEEP_MS }; } });
+        // 없는 미리보기 파일(예전 사진 등)은 잠시 기억해 매번 묻지 않음
+        need.filter((p) => !out[p] && p.endsWith(THUMB_SUFFIX)).forEach((p) => { cache[p] = { u: '', x: now + MISS_KEEP_MS }; });
+        writeUrlCache(cache);
+      }
       return out;
     },
     async downloadUrl(path, fileName) {
       const data = check(await sb.storage.from(BUCKET).createSignedUrl(path, 300, { download: fileName || true }));
       return data.signedUrl;
     },
-    async removeFile(path) { check(await sb.storage.from(BUCKET).remove([path])); },
+    async removeFile(path) { check(await sb.storage.from(BUCKET).remove([path, thumbPathOf(path)])); },   // 미리보기 사진도 함께 (없으면 무시됨)
     async rpc(fn, args) { return check(await sb.rpc(fn, args)); },
     subscribe(onChange) {
       const ch = sb.channel('workflow-all');
@@ -409,7 +438,7 @@ export function demoBackend() {
       return out;
     },
     async downloadUrl(path) { return blobs[path] || (path.startsWith('demo:') ? path.slice(5) : ''); },
-    async removeFile(path) { delete blobs[path]; },
+    async removeFile(path) { delete blobs[path]; delete blobs[thumbPathOf(path)]; },
     async rpc(fn, args) {
       if (['bulk_update', 'bulk_update_v2', 'bulk_complete', 'bulk_complete_shoot'].includes(fn)) {
         const k = args.p_kind || 'shoot';

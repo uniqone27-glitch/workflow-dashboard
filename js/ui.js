@@ -233,6 +233,19 @@ export function openLightbox(items, start = 0, { onDownload } = {}) {
     stage.classList.remove('zoomed');
     wrap.querySelector('[data-lb=zoom]').textContent = '실제 크기';
     img.src = it.src;
+    // 미리보기 사진이면 먼저 보여 주고 원본이 준비되면 바꿈 (v1.72)
+    if (it.load) {
+      const ld = it.load;
+      it.load = null;
+      it.ready = ld().then((u) => {
+        if (u && u !== it.src) {
+          it.src = u;
+          const pre = new Image();
+          pre.onload = () => { if (items[i] === it) img.src = u; };
+          pre.src = u;
+        }
+      }).catch(() => {});
+    }
     wrap.querySelector('.lb-name').textContent = it.name || '';
     wrap.querySelector('.lb-count').textContent = items.length > 1 ? `${i + 1} / ${items.length}` : '';
   };
@@ -254,7 +267,15 @@ export function openLightbox(items, start = 0, { onDownload } = {}) {
     else if (a === 'prev') move(-1);
     else if (a === 'next') move(1);
     else if (a === 'zoom') toggleZoom();
-    else if (a === 'open') window.open(items[i].src, '_blank', 'noopener');
+    else if (a === 'open') {
+      // 원본 주소가 준비되기 전에 누르면 원본을 기다렸다가 엶 (팝업 차단을 피하려 창을 먼저 열어 둠)
+      const it = items[i];
+      if (!it.ready) window.open(it.src, '_blank', 'noopener');
+      else {
+        const w = window.open('', '_blank');
+        it.ready.then(() => { if (w) { w.opener = null; w.location.href = it.src; } });
+      }
+    }
     else if (a === 'dl') onDownload(items[i]);
     else if (e.target === img) toggleZoom();
     else if (e.target === stage) close();

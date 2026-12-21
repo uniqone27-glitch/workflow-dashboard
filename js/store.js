@@ -1,6 +1,6 @@
 // 공유 상태, 조회 헬퍼, 권한 판별
-import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses } from './constants.js?v=202612210849';
-import { today, addDays } from './ui.js?v=202612210849';
+import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, mayHaveThumb, thumbPathOf } from './constants.js?v=202612210934';
+import { today, addDays } from './ui.js?v=202612210934';
 
 export const S = {
   db: null,
@@ -13,6 +13,8 @@ export const S = {
     attachments: [], comments: [], history: [], notifications: [], notification_reads: [], drafts: [],
   },
   urls: {},
+  full: {},              // 미리보기를 쓰는 사진의 원본 주소 (크게 보기용, v1.72)
+  thumbed: new Set(),    // S.urls가 미리보기 사진인 원본 경로
   filters: {},
   live: 'connecting',
   hooks: { rerender: () => {} },
@@ -36,10 +38,32 @@ export async function loadAll() {
   await Promise.all(Object.keys(S.data).map((t) => loadTable(t)));
   await ensureUrls(thumbPaths());
 }
+// 화면용 이미지 주소: 미리보기 사진이 있으면 그것(S.urls), 없으면 원본 (v1.72)
 export async function ensureUrls(paths) {
   const need = [...new Set(paths)].filter((p) => p && !S.urls[p]);
   if (!need.length) return;
-  try { Object.assign(S.urls, await S.db.signedUrls(need)); } catch (e) { console.warn(e); }
+  const thumbs = need.filter(mayHaveThumb);
+  const plain = need.filter((p) => !mayHaveThumb(p));
+  // 예전 사진(미리보기 없음)은 따로 받아, 미리보기 조회가 실패해도 영향이 없게 함
+  if (plain.length) {
+    try { Object.assign(S.urls, await S.db.signedUrls(plain)); } catch (e) { console.warn(e); }
+  }
+  if (!thumbs.length) return;
+  let got = {};
+  try { got = await S.db.signedUrls(thumbs.map(thumbPathOf)); } catch (e) { console.warn(e); }
+  thumbs.forEach((p) => { const t = got[thumbPathOf(p)]; if (t) { S.urls[p] = t; S.thumbed.add(p); } });
+  const noThumb = thumbs.filter((p) => !S.thumbed.has(p));
+  if (noThumb.length) {
+    try { Object.assign(S.urls, await S.db.signedUrls(noThumb)); } catch (e) { console.warn(e); }
+  }
+}
+// 크게 보기용 원본 주소 (미리보기를 쓰는 사진만 따로 받음)
+export async function fullUrl(path) {
+  if (!S.thumbed.has(path)) return S.urls[path] || null;
+  if (!S.full[path]) {
+    try { Object.assign(S.full, await S.db.signedUrls([path])); } catch (e) { console.warn(e); }
+  }
+  return S.full[path] || S.urls[path] || null;
 }
 
 // ---- 조회 헬퍼 ----

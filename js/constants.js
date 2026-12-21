@@ -53,6 +53,14 @@ export const SHOOT_LOCATIONS = ['외부 스튜디오', '쇼룸', '기타'];
 export const DESIGN_V2_FROM = '2026-12-18T06:20:00Z';
 export const designLegacy = (r) => !!r?.created_at && new Date(r.created_at) < new Date(DESIGN_V2_FROM);
 export const USAGES = ['이커머스팀', '유통'];
+
+// 이미지 미리보기 (v1.72): 이 시각 이후 올린 사진은 「원본 경로 + THUMB_SUFFIX」에 작은 사진을 함께 저장.
+// 목록·상세에는 작은 사진, 크게 보기·내려받기는 원본. 작은 사진이 없으면(예전 사진 등) 원본을 그대로 씀.
+export const THUMB_SUFFIX = '.thumb.jpg';
+export const THUMB_FROM = Date.parse('2026-12-21T00:00:00Z');
+export const thumbPathOf = (p) => `${p}${THUMB_SUFFIX}`;
+// 올린 파일 경로: <분류>/<id>/<올린 시각 ms>-<임의값>.<확장자>
+export const mayHaveThumb = (p) => { const m = /\/(\d{13})-[a-z0-9]+\.[a-z0-9]+$/.exec(p || ''); return !!m && Number(m[1]) >= THUMB_FROM; };
 // 저장된 값이 사용처면 목록으로, v1.60 전의 「제작 목적」 글이면 빈 목록
 export const usageOf = (v) => {
   const list = String(v || '').split(',').map((x) => x.trim()).filter(Boolean);

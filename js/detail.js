@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612210849';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel } from './constants.js?v=202612210849';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612210849';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612210849';
-import { openRequestForm, openProductForm } from './forms.js?v=202612210849';
-import { launchSummary, progCell, histText } from './views.js?v=202612210849';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612210934';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf } from './constants.js?v=202612210934';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612210934';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612210934';
+import { openRequestForm, openProductForm } from './forms.js?v=202612210934';
+import { launchSummary, progCell, histText } from './views.js?v=202612210934';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -85,6 +85,30 @@ const urlFieldOf = (st) => URL_FIELDS.find((f) => f[2].includes(st));
 const statusPick = (choices, cur) => `<div class="status-pick">${choices.map((s) => `<label><input type="radio" name="status" value="${s}" ${cur === s ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div>`;
 
 // ---------------------------------------------------------------- 파일 업로드 공통
+// 미리보기 사진 만들기 (v1.72): 짧은 쪽 600px JPEG. 목록·상세 칸(최대 약 250px)을 선명하게 채우는 크기.
+// 만들 수 없거나(SVG·GIF·HEIC 등) 원본이 이미 작으면 만들지 않음 → 화면은 원본을 그대로 씀
+const THUMB_SHORT = 600;
+async function makeThumb(file) {
+  try {
+    if (!/^image\/(jpeg|png|webp|bmp)$/i.test(file.type || '')) return null;
+    if (file.size < 150 * 1024) return null;
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, THUMB_SHORT / Math.min(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * scale));
+    const h = Math.max(1, Math.round(bmp.height * scale));
+    if (w * h > 16e6) { bmp.close?.(); return null; }
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff';   // 투명 배경 PNG는 흰 배경으로 (화면의 사진 칸도 흰색·밝은 회색)
+    g.fillRect(0, 0, w, h);
+    g.drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+    return blob && blob.size < file.size * 0.8 ? blob : null;   // 크게 줄지 않으면 원본으로 충분
+  } catch { return null; }
+}
+
 // 한 파일이 실패해도 나머지는 계속 올리고, 실패한 파일은 끝에 모아서 알려 줌
 export async function uploadFiles(entity, entityId, kind, files) {
   const out = [];
@@ -96,6 +120,9 @@ export async function uploadFiles(entity, entityId, kind, files) {
     try {
       await S.db.upload(path, file);
     } catch (e) { failed.push(`${file.name} (${errMsg(e)})`); continue; }
+    // 미리보기 사진: 실패해도 원본 업로드는 그대로 (화면은 원본을 씀)
+    const th = await makeThumb(file);
+    if (th) await S.db.upload(thumbPathOf(path), new File([th], 'thumb.jpg', { type: 'image/jpeg' })).catch(() => {});
     try {
       const [row] = await S.db.insert('attachments', { entity_type: entity, entity_id: entityId, kind, storage_path: path, file_name: file.name, mime_type: file.type, size_bytes: file.size });
       out.push(row);
