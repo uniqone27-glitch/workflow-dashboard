@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612210934';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf } from './constants.js?v=202612210934';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612210934';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612210934';
-import { openRequestForm, openProductForm } from './forms.js?v=202612210934';
-import { launchSummary, progCell, histText } from './views.js?v=202612210934';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612222353';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf } from './constants.js?v=202612222353';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612222353';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612222353';
+import { openRequestForm, openProductForm } from './forms.js?v=202612222353';
+import { launchSummary, progCell, histText } from './views.js?v=202612222353';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -448,18 +448,18 @@ async function loadHistory(container, entity, id) {
   } catch (e) { container.innerHTML = `<p class="muted small">${esc(errMsg(e))}</p>`; }
 }
 
-function fields(rows) {
+export function fields(rows) {
   return `<dl class="fields">${rows.filter(Boolean).map(([k, v, wide]) => `<div class="${wide ? 'wide' : ''}"><dt>${k}</dt><dd>${v === '' || v === null || v === undefined ? '-' : v}</dd></div>`).join('')}</dl>`;
 }
 
 // 디자인 작업 요청: 등록 제품 + 요청서에 적은 온라인명 (v1.68)
-function productNamesRow(p, mp) {
+export function productNamesRow(p, mp) {
   const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', p.retail_name], ['유통명(영문)', p.retail_name_en]];
   return `<div class="spec-form" style="margin-top:12px"><div class="spec-boxes name-boxes">${names.map(([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`).join('')}</div></div>`;
 }
 
 // 디자인 작업 요청 「직접 입력」 제품 (v1.67)
-function manualProductCard(mp) {
+export function manualProductCard(mp) {
   const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', mp.retail_name], ['유통명(영문)', mp.retail_name_en]];
   const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
   return `<div class="product-card spec-form"><div class="grow">
@@ -471,7 +471,7 @@ function manualProductCard(mp) {
 }
 
 // 디자인 작업 요청 마케팅 소구 포인트(3-CORE) (v1.70)
-function coreTable(rows) {
+export function coreTable(rows) {
   const cols = [['kbf', 'KBF', 'Key Buying Factor'], ['pod', 'POD', 'Point of Difference'], ['usp', 'USP', 'Unique Selling Proposition']];
   return `<div class="core-wrap"><table class="core-table view">
     <thead><tr>${cols.map(([, a, f]) => `<th>${a}<small>${f}</small></th>`).join('')}</tr></thead>
@@ -479,7 +479,7 @@ function coreTable(rows) {
   </table></div>`;
 }
 
-function productCard(p, { specs = false } = {}) {
+export function productCard(p, { specs = false } = {}) {
   if (!p) return '<div class="product-card muted">연결된 제품 없음</div>';
   return `<div class="product-card">
     ${productGallery(p.id)}

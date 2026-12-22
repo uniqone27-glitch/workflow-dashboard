@@ -1,8 +1,9 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612210934';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612222353';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612210934';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612210934';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612210934';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612222353';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612222353';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612222353';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612222353';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -967,18 +968,29 @@ export function openDraftList(kind) {
   const m = openModal(`
     <div class="modal-head"><h2>임시저장한 요청</h2><button class="icon-btn" data-close>✕</button></div>
     <div class="modal-body">${list.length ? list.map((d) => `
-      <div class="mini-row"><span class="grow"><strong>${esc(d.title || '(제목 없음)')}</strong><small>${esc(draftLabel(d.kind))} · ${timeAgo(d.updated_at)}</small></span>
-        <button class="btn btn-sm" data-open="${d.id}">이어서 작성</button><button class="btn-link danger small" data-del="${d.id}">삭제</button></div>`).join('') : '<p class="empty">임시저장한 요청이 없습니다. 요청서를 쓰다가 「임시저장」을 누르면 여기에 모입니다.</p>'}
-    </div>`);
-  $$('[data-open]', m.el).forEach((b) => b.addEventListener('click', () => {
-    const d = list.find((x) => x.id === b.dataset.open);
+      <div class="mini-row draft-row"><span class="grow"><strong>${esc(draftTitle(d))}</strong><small>${[draftLabel(d.kind), draftSub(d)].filter(Boolean).map(esc).join(' · ')} · <span title="${timeAgo(d.updated_at)}">${fmtDateTime(d.updated_at)} 저장</span></small></span>
+        <button class="btn btn-sm" data-view="${d.id}">미리보기</button><button class="btn btn-sm" data-open="${d.id}">이어서 작성</button><button class="btn-link danger small" data-del="${d.id}">삭제</button></div>`).join('') : '<p class="empty">임시저장한 요청이 없습니다. 요청서를 쓰다가 「임시저장」을 누르면 여기에 모입니다.</p>'}
+    </div>`, { wide: true });
+  const resume = (d) => {
     m.close();
     const open = S.draftOpeners?.[d.kind];
     if (open) open(d);
     else if (KINDS[d.kind]) openRequestForm(d.kind, { draft: d });
     else toast('이 임시저장 글을 열 수 없습니다.', 'error');
-  }));
+  };
+  const find = (id) => list.find((x) => x.id === id);
+  $$('[data-open]', m.el).forEach((b) => b.addEventListener('click', () => resume(find(b.dataset.open))));
+  $$('[data-view]', m.el).forEach((b) => b.addEventListener('click', () => openDraftView(find(b.dataset.view), resume)));
   $$('[data-del]', m.el).forEach((b) => b.addEventListener('click', async () => {
     try { await S.db.remove('drafts', { id: b.dataset.del }); await loadTable('drafts'); m.close(); S.hooks.rerender(); } catch (e) { toast(errMsg(e), 'error'); }
   }));
+}
+// 미리보기 (v1.73): 읽기 전용. 닫으면 목록으로 돌아감
+function openDraftView(d, resume) {
+  const v = openModal(`
+    <div class="modal-head"><div><div class="muted small">${esc(draftLabel(d.kind))} · 임시저장 미리보기</div><h2>${esc(draftTitle(d))}</h2></div><button class="icon-btn" data-close>✕</button></div>
+    <div class="modal-body draft-view">${draftView(d)}</div>
+    <div class="modal-foot"><div class="grow"></div><button class="btn" data-close>닫기</button><button class="btn btn-primary" data-resume>이어서 작성</button></div>`, { wide: true });
+  $('[data-resume]', v.el).addEventListener('click', () => { v.close(); resume(d); });
+  $$('[data-open-product]', v.el).forEach((b) => b.remove());   // 읽기 전용: 다른 창으로 가는 단추는 뺌
 }

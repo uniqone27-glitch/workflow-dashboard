@@ -165,6 +165,11 @@ legend + * { clear: both; }
 .mini-row strong { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-row small { display: block; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-row .grow { min-width: 0; }
+.draft-row { cursor: default; padding: 10px 6px; }
+.draft-row strong, .draft-row small { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.draft-row button { flex: none; }
+.draft-view .section { margin: 0 0 20px; padding: 0; box-shadow: none; background: none; }
+@media (max-width: 640px) { .draft-row { flex-wrap: wrap; } .draft-row .grow { flex: 1 0 100%; } }
 .due { font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .due.over { color: var(--danger); }
 .thumb { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: #f0f0f2; flex: none; display: inline-block; vertical-align: middle; }
