@@ -1,8 +1,8 @@
 // 임시저장 글 미리보기 (v1.73): 저장된 내용을 읽기 전용으로 보여 줌. 02 협업 · 03 패키지 · 04 촬영 · 05 디자인 · 08 개발 공통
-import { S, product, pname, brandName, profileName, findRequest } from './store.js?v=202612222353';
-import { usageOf } from './constants.js?v=202612222353';
-import { esc, fmtDate, fmtDateTime, linkify, nl } from './ui.js?v=202612222353';
-import { fields, coreTable, manualProductCard, productNamesRow, productCard, specFields } from './detail.js?v=202612222353';
+import { S, product, pname, brandName, profileName, findRequest } from './store.js?v=202612230010';
+import { usageOf } from './constants.js?v=202612230010';
+import { esc, fmtDate, fmtDateTime, linkify, nl } from './ui.js?v=202612230010';
+import { fields, coreTable, manualProductCard, productCard, productGallery, specFields } from './detail.js?v=202612230010';
 
 const join = (v) => esc([].concat(v || []).filter(Boolean).join(', '));
 const etc = (v, more) => [join(v), more ? `(${esc(more)})` : ''].filter(Boolean).join(' ');
@@ -13,6 +13,16 @@ const section = (title, html) => `<section class="section">${title ? `<h3>${titl
 export const draftTitle = (d) => (d.kind === 'design' && String(d.payload?.req?.title || '').trim()) || d.title || '(제목 없음)';
 // 제목에 없는 제품 이름을 작은 글씨로 함께 보여 줌
 export const draftSub = (d) => { const t = draftTitle(d); return d.title && d.title !== t ? d.title : ''; };
+
+// 05 디자인: 작성 창의 「1. 브랜드·제품」 칸과 같은 모양 (이미지 · 온라인명/유통명 · 등록된 스펙 전체) (v1.74)
+function designProductView(p, mp = {}) {
+  const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
+  const names = [['온라인명(한글)', mp.online_name ?? p.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', p.retail_name], ['유통명(영문)', p.retail_name_en]];
+  return `<p class="muted small">${[brandName(p.brand_id), pname(p), p.category, p.product_kind].filter(Boolean).map((x) => esc(x)).join(' · ')} · <span class="mono">${esc(p.code)}</span></p>
+    <div class="product-info spec-form">${productGallery(p.id)}
+      <div class="grow"><div class="spec-boxes name-boxes">${names.map(box).join('')}</div><div style="margin-top:10px">${specFields(p)}</div></div>
+    </div>`;
+}
 
 function newProductView(p = {}) {
   return section('제품 정보', fields([
@@ -28,7 +38,7 @@ const VIEWS = {
     const p = productId && product(productId);
     const core = (req.core_points || []).filter((x) => x && (x.kbf || x.pod || x.usp));
     const shoot = req.shoot_request_id && findRequest('shoot', req.shoot_request_id);
-    return section('', p ? productCard(p) + productNamesRow(p, mp) : manual ? manualProductCard(mp) : '<div class="product-card muted">선택한 제품 없음</div>')
+    return section('브랜드·제품', p ? designProductView(p, mp) : manual ? manualProductCard(mp) : '<div class="product-card muted">선택한 제품 없음</div>')
       + section('마케팅 소구 포인트(3-CORE)', core.length ? coreTable(core) : '<p class="muted small">적은 내용이 없습니다.</p>')
       + section('작업 요청 내용', fields([
         ['작업명', esc(req.title || ''), true],
