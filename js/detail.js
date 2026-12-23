@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612230041';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf } from './constants.js?v=202612230041';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612230041';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612230041';
-import { openRequestForm, openProductForm } from './forms.js?v=202612230041';
-import { launchSummary, progCell, histText } from './views.js?v=202612230041';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612231032';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612231032';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612231032';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612231032';
+import { openRequestForm, openProductForm } from './forms.js?v=202612231032';
+import { launchSummary, progCell, histText } from './views.js?v=202612231032';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -49,15 +49,13 @@ export function refreshOpenPanels() {
 }
 
 // 진행 상태 선택 (현재 상태가 다른 팀 상태면 아무것도 선택되지 않은 채로 표시)
-// 「요청」 단계의 Figma URL 항목 이름 (v1.38)
-const FIGMA_REQ_LABEL = '기획안 Figma URL';
-// 기획 단계(요청 · 보완필요): 완료일·결과물·작업 메모·완료 파일 숨김, Figma 항목은 「기획안 Figma URL」 (v1.37~v1.39)
+// 기획 단계(요청 · 보완필요 · 보완완료): 완료일·결과물·작업 메모·완료 파일 숨김 (v1.37~v1.39)
+// 「기획안 Figma URL」 칸은 v1.76에서 없앰 (저장돼 있던 값은 DB figma_url에 그대로 있음)
 const PLAN_STAGES = ['요청', '보완필요', '보완완료'];
-// 보완완료 단계: 요청 부서가 보완 자료를 바로 올릴 수 있도록 「파일 추가」 표시 (v1.40)
+// 보완완료 단계: 요청 부서가 보완 자료를 바로 올릴 수 있도록 「파일 추가」 표시 (v1.40, 이 단계를 쓰는 패키지만)
 const SUPPLEMENT_STAGE = '보완완료';
-// 작업중 단계: 실제 완료일 · 결과물 URL · 작업 메모 · 완료 파일 숨김, Figma 항목은 「기획안 Figma URL」 (v1.41)
+// 작업중 단계: 실제 완료일 · 결과물 URL · 작업 메모 · 완료 파일 숨김 (v1.41)
 const WIP_STAGE = '작업중';
-const FIGMA_REQ_STAGES = [...PLAN_STAGES, WIP_STAGE];
 // 검수필요 단계: 완료일 · 결과물 URL · 작업 메모 · 완료 파일 숨김, Figma 항목은 「결과물 Figma URL」 (v1.43)
 const REVIEW_STAGE = '검수필요';
 const FIGMA_RESULT_LABEL = '결과물 Figma URL';
@@ -67,17 +65,13 @@ const REVISION_STAGE = '수정필요';
 const APPROVED_STAGE = '검수완료';
 const RESULT_FIGMA_STAGES = [REVIEW_STAGE, REVISION_STAGE, APPROVED_STAGE];
 const HIDE_ALL_STAGES = [...PLAN_STAGES, ...RESULT_FIGMA_STAGES];
-// 보완필요 단계: 「Figma 내 코멘트 작성 완료」 체크 (디자인 작업 요청, v1.44)
-const FIX_STAGE = '보완필요';
 // 아카이빙완료 단계: 예상 완료일 · 결과물 URL · 작업 메모 · 완료 파일 숨김, Figma 항목은 「공유파일 경로」 (v1.47)
 const ARCHIVE_STAGE = DONE_STATUS;
 const ARCHIVE_LABEL = '공유파일 경로';
 // 단계별 URL 칸 (v1.48): 같은 묶음의 단계에서는 한 번 입력한 주소가 그대로 이어짐
-//   기획안 Figma URL(figma_url): 요청 · 보완필요 · 보완완료 · 작업중
 //   결과물 Figma URL(result_figma_url): 검수필요 · 수정필요 · 검수완료
 //   공유파일 경로(share_path): 아카이빙완료
 const URL_FIELDS = [
-  ['figma_url', FIGMA_REQ_LABEL, FIGMA_REQ_STAGES, true],
   ['result_figma_url', FIGMA_RESULT_LABEL, RESULT_FIGMA_STAGES, true],
   ['share_path', ARCHIVE_LABEL, [ARCHIVE_STAGE], false],
 ];
@@ -512,7 +506,7 @@ function renderRequest(panel, kind, id) {
   const meta = KINDS[kind];
   const editable = can.editRequest(kind, r) && !r.cancelled;
   const workable = can.work() && !r.cancelled;
-  // 진행 상태: 팀마다 바꿀 수 있는 상태만 보임 (요청 부서: 요청·보완완료·수정필요·검수완료 / 디자인팀: 보완필요·작업중·검수필요·아카이빙완료)
+  // 진행 상태: 팀마다 바꿀 수 있는 상태만 보임 (요청 부서: 요청·보완완료·수정필요·검수완료 / 디자인팀: 보완필요·작업중·검수필요·아카이빙완료). 디자인 작업 요청은 보완필요·보완완료 없음 (v1.76)
   const choices = r.cancelled ? [] : statusChoices(kind, r);
   const reqStatusOk = !workable && choices.length > 0;
   // 「요청」 단계에서는 예상·실제 완료일, 결과물, 작업 메모, 완료 파일을 숨김 (v1.37)
@@ -615,7 +609,6 @@ function renderRequest(panel, kind, id) {
           <label class="field hide-on-req hide-on-wip"><span>실제 완료일</span><input class="input" type="date" name="completed_date" value="${esc(r.completed_date || '')}"><small class="muted">완료 처리 시 자동 입력</small></label>
           ${urlCol ? URL_FIELDS.map(([col, label, stages, isUrl]) => `<label class="field wide" data-url-stages="${stages.join(',')}" ${stages.includes(r.status) ? '' : 'hidden'}><span>${label}</span><input class="input" name="${col}" value="${esc(r[col] || '')}" ${isUrl ? 'placeholder="https://"' : ''}></label>`).join('') : ''}
           ${kind === 'shoot' ? `<label class="field wide" data-url-stages="${ARCHIVE_STAGE}" ${archStage ? '' : 'hidden'}><span>공유폴더 경로</span><input class="input" name="share_path" value="${esc(r.share_path || '')}" placeholder="예) \\\\NAS\\촬영\\2026\\제품명"></label>` : ''}
-          ${urlCol ? `<div class="field wide show-on-fix" ${r.status === FIX_STAGE ? '' : 'hidden'}><label class="check"><input type="checkbox" name="figma_comment_done" ${r.figma_comment_done ? 'checked' : ''}><span>Figma 내 코멘트 작성 완료</span></label></div>` : ''}
           ${urlCol ? `<div class="field wide show-on-rev" ${r.status === REVISION_STAGE ? '' : 'hidden'}><label class="check"><input type="checkbox" name="revision_comment_done" ${r.revision_comment_done ? 'checked' : ''}><span>Figma 내 코멘트 작성 완료</span></label></div>` : ''}
           ${showResult ? `<label class="field wide hide-on-req hide-on-wip hide-on-arch"><span>${resultLabel}</span><input class="input" name="result_url" value="${esc(r.result_url || '')}" ${pathResult ? '' : 'placeholder="https://"'}></label>` : ''}
           <label class="field wide hide-on-req hide-on-wip hide-on-arch"><span>${kind === 'shoot' ? '촬영 진행 메모' : '작업 메모'}</span><textarea class="input" name="work_memo" rows="3">${esc(r.work_memo || '')}</textarea></label>
@@ -625,7 +618,7 @@ function renderRequest(panel, kind, id) {
       <form class="req-status-form">
         ${statusPick(choices, r.status)}
         ${urlCol ? `<div class="field wide show-on-rev" ${r.status === REVISION_STAGE ? '' : 'hidden'}><label class="check"><input type="checkbox" name="revision_comment_done" ${r.revision_comment_done ? 'checked' : ''}><span>Figma 내 코멘트 작성 완료</span></label></div>` : ''}
-        <div class="row"><span class="muted small">요청 부서는 요청 · 보완완료 · 수정필요 · 검수완료로 상태를 바꿀 수 있습니다. 바꾸면 담당 디자이너에게 알림이 갑니다.</span><div class="grow"></div><button class="btn btn-primary">상태 저장</button></div>
+        <div class="row"><span class="muted small">요청 부서는 ${choices.join(' · ')} 상태로 바꿀 수 있습니다. 바꾸면 담당 디자이너에게 알림이 갑니다.</span><div class="grow"></div><button class="btn btn-primary">상태 저장</button></div>
       </form>` : ''}${fields([
         ['담당자', assigneesOf(r).length ? esc(assigneeNames(r)) : '<span class="muted">미배정</span>'],
         ['진행 상태', statusPill(r.status, r.cancelled)],
@@ -633,13 +626,12 @@ function renderRequest(panel, kind, id) {
         reqStage || archStage || (wipStage && kind === 'shoot') ? null : ['예상 완료일', fmtDate(r.expected_date)], reqStage || wipStage ? null : ['실제 완료일', fmtDate(r.completed_date)],
         urlCol && urlFieldOf(r.status) ? ((f) => [f[1], r[f[0]] && !/^https?:\/\//i.test(r[f[0]]) ? esc(r[f[0]]) : linkify(r[f[0]]), true])(urlFieldOf(r.status)) : null,
         kind === 'shoot' && archStage ? ['공유폴더 경로', r.share_path && !/^https?:\/\//i.test(r.share_path) ? esc(r.share_path) : linkify(r.share_path), true] : null,
-        urlCol && r.status === FIX_STAGE ? ['Figma 내 코멘트 작성 완료', r.figma_comment_done ? '✅ 완료' : '<span class="muted">미완료</span>'] : null,
         urlCol && r.status === REVISION_STAGE && !reqStatusOk ? ['Figma 내 코멘트 작성 완료', r.revision_comment_done ? '✅ 완료' : '<span class="muted">미완료</span>'] : null,
         !showResult || reqStage || wipStage || archStage ? null : [resultLabel, pathResult && r.result_url && !/^https?:\/\//i.test(r.result_url) ? esc(r.result_url) : linkify(r.result_url), true],
         reqStage || wipStage || archStage ? null : ['작업 메모', nl(r.work_memo), true],
         ['상태 변경', r.status_changed_at ? `${esc(profileName(r.status_changed_by))} · ${fmtDateTime(r.status_changed_at)}` : '-', true],
       ])}`}
-      ${can.attach(kind, 'reference') && !r.cancelled ? `<div class="show-on-supp" ${r.status === SUPPLEMENT_STAGE ? '' : 'hidden'}>${attachmentBlock(kind, id, [], { title: '보완 자료', uploadKind: 'reference', empty: '「파일 추가」로 보완 자료를 올리세요. 올린 파일은 위 「요청 정보」의 첨부파일에 함께 표시됩니다.' })}</div>` : ''}
+      ${can.attach(kind, 'reference') && !r.cancelled && kindStatuses(kind).includes(SUPPLEMENT_STAGE) ? `<div class="show-on-supp" ${r.status === SUPPLEMENT_STAGE ? '' : 'hidden'}>${attachmentBlock(kind, id, [], { title: '보완 자료', uploadKind: 'reference', empty: '「파일 추가」로 보완 자료를 올리세요. 올린 파일은 위 「요청 정보」의 첨부파일에 함께 표시됩니다.' })}</div>` : ''}
       ${/* 패키지 요청은 아카이빙완료에서도 완료 파일을 보여 줌: 물류/발주팀이 여기서 바로 내려받아 씀 (v1.50) */''}
       <div class="hide-on-req hide-on-wip ${kind === 'package' ? '' : 'hide-on-arch'}" ${reqStage || wipStage || (archStage && kind !== 'package') ? 'hidden' : ''}>${attachmentBlock(kind, id, ['result'], { title: '완료 파일', uploadKind: can.work() ? 'result' : null, empty: '등록된 완료 파일이 없습니다.' })}</div>
     </section>
@@ -694,7 +686,6 @@ function renderRequest(panel, kind, id) {
     const st = $('.section.work [name=status]:checked', el)?.value || r.status;
     $$('.section.work .hide-on-req', el).forEach((x) => { x.hidden = HIDE_ALL_STAGES.includes(st) || (st === WIP_STAGE && x.classList.contains('hide-on-wip')) || (st === ARCHIVE_STAGE && x.classList.contains('hide-on-arch')); });
     $$('.section.work .show-on-supp', el).forEach((x) => { x.hidden = st !== SUPPLEMENT_STAGE; });
-    $$('.section.work .show-on-fix', el).forEach((x) => { x.hidden = st !== FIX_STAGE; });
     $$('.section.work .show-on-rev', el).forEach((x) => { x.hidden = st !== REVISION_STAGE; });
     $$('.section.work [data-url-stages]', el).forEach((x) => { x.hidden = !x.dataset.urlStages.split(',').includes(st); });
     $$('.section.work .shoot-hide-wip', el).forEach((x) => { x.hidden = st === WIP_STAGE; });   // 촬영: 작업중엔 촬영 예정일 숨김 (v1.54)

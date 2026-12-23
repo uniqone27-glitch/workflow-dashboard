@@ -1,8 +1,8 @@
 // 임시저장 글 미리보기 (v1.73): 저장된 내용을 읽기 전용으로 보여 줌. 02 협업 · 03 패키지 · 04 촬영 · 05 디자인 · 08 개발 공통
-import { S, product, pname, brandName, profileName, findRequest } from './store.js?v=202612230041';
-import { usageOf } from './constants.js?v=202612230041';
-import { esc, fmtDate, fmtDateTime, linkify, nl } from './ui.js?v=202612230041';
-import { fields, coreTable, manualProductCard, productCard, productGallery, specFields } from './detail.js?v=202612230041';
+import { S, product, pname, brandName, profileName, findRequest } from './store.js?v=202612231032';
+import { usageOf } from './constants.js?v=202612231032';
+import { esc, fmtDate, fmtDateTime, linkify, nl } from './ui.js?v=202612231032';
+import { fields, coreTable, manualProductCard, productCard, productGallery, specFields } from './detail.js?v=202612231032';
 
 const join = (v) => esc([].concat(v || []).filter(Boolean).join(', '));
 const etc = (v, more) => [join(v), more ? `(${esc(more)})` : ''].filter(Boolean).join(' ');
