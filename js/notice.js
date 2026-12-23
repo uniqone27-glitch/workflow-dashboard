@@ -1,6 +1,6 @@
 // 00 공지사항: 기본 사용법 + 탭별(02·03·04·05·07·08) 사용 설명서 (그림으로 쉽게, 그룹별로 펼치고 접기)
-import { $$ } from './ui.js?v=202612231032';
-import { kindStatuses } from './constants.js?v=202612231032';
+import { $$ } from './ui.js?v=202612231042';
+import { kindStatuses } from './constants.js?v=202612231042';
 
 // 동그라미 그림 + 화살표로 이어지는 순서도
 const C = ['teal', 'orange', 'yellow', 'blue', 'green', 'pink'];
@@ -125,7 +125,7 @@ const TAB_MANUALS = [
       ${sec('진행 상태 8단계')}
       ${statusMap('package')}
       ${sec('완료되면')}
-      <div class="nt-boxes"><div class="nt-box c-green"><b>📥 완료 파일</b><small>「아카이빙완료」가 되면 오른쪽 창 맨 아래에 디자이너가 올린 최종 파일이 생겨요. 눌러서 바로 내려받으세요.</small></div></div>
+      <div class="nt-boxes"><div class="nt-box c-green"><b>📥 완료 파일</b><small>「아카이빙완료」가 되면 요청을 눌러 연 창 맨 아래에 디자이너가 올린 최종 파일이 생겨요. 눌러서 바로 내려받으세요.</small></div></div>
       ${tips(['자료가 부족하면 디자이너가 「보완필요」로 바꿔요. 자료를 보내고 「보완완료」로 바꿔 주세요. 이때 「파일 추가」로 바로 올릴 수 있어요.', '다 쓰지 못했으면 <b>임시저장</b>해 두세요. 위쪽 「임시저장」 단추에서 내가 저장한 글을 보고 이어서 쓸 수 있어요. (첨부파일은 다시 골라야 해요)'])}`,
   },
   {
@@ -149,6 +149,8 @@ const TAB_MANUALS = [
     ic: '🖌️', title: '05 디자인 작업 요청', sub: '상세페이지 · 배너 · 썸네일이 필요할 때',
     body: `
       ${whoRow([['브랜드팀이 요청', 'b-brand'], ['디자인팀이 작업', 'b-design']], '상세페이지 · 프로모션 배너 · 썸네일처럼 디자인 작업이 필요할 때 써요.')}
+      ${sec('🆕 바뀐 점 (2026.12.23)')}
+      ${screens([['orange', '진행 상태가 6단계로 줄었어요', '「보완필요」 · 「보완완료」가 없어졌어요.'], ['teal', '「기획안 Figma URL」 칸이 없어졌어요', '「작업중」까지는 적을 주소가 없어요. 결과물 주소는 「검수필요」부터 적어요.'], ['yellow', '자료가 더 필요하면 댓글로', '상태를 바꾸는 대신 요청 창 아래 댓글로 물어보고 답해요. @이름을 쓰면 그 사람에게 알림이 가요.']])}
       ${sec('이렇게 해요')}
       ${lanes([
         [['브랜드팀', 'b-brand'], [['➕', '새 디자인 요청', ''], ['🏷️', '브랜드 · 제품', '스펙 자동'], ['🎯', '3-CORE', 'KBF · POD · USP'], ['✍️', '작업 요청 내용', '작업명 · 유형 · 사용처'], ['📨', '요청 제출', ''], ['🔍', '결과물 확인', '수정필요 / 검수완료']]],
@@ -204,10 +206,10 @@ const GROUPS = [
   {
     ic: '🧭', title: '처음이라면 여기부터', sub: '대시보드에서 자주 쓰는 기본 기능',
     body: `
-      ${flow([['🔑', '로그인', '내 계정으로'], ['🗂️', '왼쪽 메뉴', '탭 고르기'], ['📋', '목록 보기', '줄을 누르면'], ['🪟', '오른쪽 창', '자세히 보기']])}
+      ${flow([['🔑', '로그인', '내 계정으로'], ['🗂️', '왼쪽 메뉴', '탭 고르기'], ['📋', '목록 보기', '줄을 누르면'], ['🪟', '가운데 창', '자세히 보기']])}
       <div class="nt-cards">
         <div class="nt-mini"><div class="nt-ic sm c-orange">🔔</div><div><b>알림 종</b><small>새 요청 · 상태 변경 · @멘션을 알려줘요. 슬랙으로도 와요. 담당자가 없거나 진행 상태를 안 고른 일은 평일 9~18시에 1시간마다 다시 알려줘요.</small></div></div>
-        <div class="nt-mini"><div class="nt-ic sm c-teal">💬</div><div><b>협업 댓글</b><small>오른쪽 창 아래에 글을 남겨요. <span style="white-space:nowrap"><b>@이름</b>을</span> 쓰면 그 사람에게 알림이 가요.</small></div></div>
+        <div class="nt-mini"><div class="nt-ic sm c-teal">💬</div><div><b>협업 댓글</b><small>요청 창 아래에 글을 남겨요. <span style="white-space:nowrap"><b>@이름</b>을</span> 쓰면 그 사람에게 알림이 가요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-yellow">🕘</div><div><b>변경 이력</b><small>누가 언제 무엇을 바꿨는지 자동으로 남아요.</small></div></div>
         <div class="nt-mini"><div class="nt-ic sm c-blue">📥</div><div><b>엑셀 다운로드</b><small>요청 목록을 사진과 함께 엑셀로 받아요.</small></div></div>
       </div>`,
