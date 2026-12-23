@@ -2,7 +2,7 @@
 //  - supabase: 실제 운영용 (중앙 DB + 인증 + 파일 저장소 + 실시간)
 //  - demo: 화면 확인용 체험 모드 (index.html?demo=1). 이 브라우저에만 저장되므로 운영 용도로 쓰지 않습니다.
 
-import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, THUMB_SUFFIX, thumbPathOf } from './constants.js?v=202612231545';
+import { CATEGORIES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, THUMB_SUFFIX, thumbPathOf } from './constants.js?v=202612231552';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 
 export const TABLES = [
@@ -238,13 +238,12 @@ export function demoBackend() {
     if (table === 'products' && op === 'create' && ['신제품', '리뉴얼'].includes(row.product_kind)) {
       notify({ target_role: 'brand', title: `${row.product_kind} 등록`, body: row.retail_name || row.online_name });
     }
-    // 론칭일 · 론칭 대표 URL 저장 → 모든 팀 (v1.79, 서버의 notify_launch 와 같은 규칙)
-    if (table === 'launch_readiness' && (changes.launch_date || (changes.launch_url && row.launch_url))) {
+    // 론칭일(오늘까지)과 론칭 대표 URL 을 모두 적고 저장 → 모든 팀에 「제품 론칭 완료」 (v1.80, 서버의 notify_launch 와 같은 규칙)
+    if (table === 'launch_readiness' && (changes.launch_date || changes.launch_url) && row.launch_date && row.launch_url
+      && row.launch_date <= new Date().toLocaleDateString('sv')) {
       const p = db.products.find((x) => x.id === row.product_id);
-      const t = !changes.launch_date ? `제품 론칭 대표 URL ${changes.launch_url.from ? '변경' : '등록'}`
-        : !row.launch_date ? '제품 론칭일 취소' : row.launch_date > new Date().toLocaleDateString('sv') ? '제품 론칭 예정' : '제품 론칭 완료';
-      const b = `${p?.retail_name || p?.online_name || '제품'}${row.launch_date ? ` · 론칭일 ${row.launch_date.replaceAll('-', '.')}` : ''}${row.launch_url ? `\n${row.launch_url}` : ''}`;
-      ['admin', 'logistics', 'brand', 'design'].forEach((r) => notify({ target_role: r, title: t, body: b }));
+      const b = `${p?.retail_name || p?.online_name || '제품'} · 론칭일 ${row.launch_date.replaceAll('-', '.')}\n${row.launch_url}`;
+      ['admin', 'logistics', 'brand', 'design'].forEach((r) => notify({ target_role: r, title: '제품 론칭 완료', body: b }));
     }
     const req = REQ[table];
     if (!req) return;

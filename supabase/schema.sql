@@ -679,31 +679,23 @@ create trigger t91_launch after insert on public.products for each row execute f
 create trigger t30_stamp  before update on public.launch_readiness for each row execute function public.stamp_row();
 create trigger t90_hist   after update on public.launch_readiness for each row execute function public.log_history('product', '', '');
 
--- 론칭일 · 론칭 대표 URL 저장 → 모든 팀에 알림 (v1.79)
+-- 론칭일(오늘까지)과 론칭 대표 URL 을 모두 적고 저장 → 모든 팀에 「제품 론칭 완료」 알림 (v1.80)
 create or replace function public.notify_launch() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   p_name text;
-  t      text;
-  b      text;
 begin
-  if new.launch_date is distinct from old.launch_date then
-    t := case when new.launch_date is null then '제품 론칭일 취소'
-              when new.launch_date > (now() at time zone 'Asia/Seoul')::date then '제품 론칭 예정'
-              else '제품 론칭 완료' end;
-  elsif new.launch_url is distinct from old.launch_url and new.launch_url is not null then
-    t := '제품 론칭 대표 URL ' || case when old.launch_url is null then '등록' else '변경' end;
-  else
+  if new.launch_date is null or new.launch_url is null
+     or new.launch_date > (now() at time zone 'Asia/Seoul')::date
+     or (new.launch_date is not distinct from old.launch_date and new.launch_url is not distinct from old.launch_url) then
     return new;
   end if;
 
   select coalesce(retail_name, online_name) into p_name from public.products where id = new.product_id;
-  b := coalesce(p_name, '제품')
-       || coalesce(' · 론칭일 ' || to_char(new.launch_date, 'YYYY.MM.DD'), '')
-       || coalesce(chr(10) || new.launch_url, '');
-
   insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
-  select r, 'product', new.product_id, t, b, auth.uid()
+  select r, 'product', new.product_id, '제품 론칭 완료',
+         coalesce(p_name, '제품') || ' · 론칭일 ' || to_char(new.launch_date, 'YYYY.MM.DD') || chr(10) || new.launch_url,
+         auth.uid()
     from unnest(array['admin', 'logistics', 'brand', 'design']) r;
   return new;
 end $$;
