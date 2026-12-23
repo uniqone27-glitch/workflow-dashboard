@@ -1,6 +1,6 @@
 // 00 공지사항: 기본 사용법 + 탭별(02·03·04·05·07·08) 사용 설명서 (그림으로 쉽게, 그룹별로 펼치고 접기)
-import { $$ } from './ui.js?v=202612231532';
-import { kindStatuses } from './constants.js?v=202612231532';
+import { $$ } from './ui.js?v=202612231545';
+import { kindStatuses } from './constants.js?v=202612231545';
 
 // 동그라미 그림 + 화살표로 이어지는 순서도
 const C = ['teal', 'orange', 'yellow', 'blue', 'green', 'pink'];
@@ -184,7 +184,7 @@ const TAB_MANUALS = [
         <div class="nt-btns"><span class="nt-btn">제품 정보 수정</span><span class="nt-btn">+ 패키지 디자인 요청</span><span class="nt-btn pri">+ 촬영 요청</span><span class="nt-btn pri">+ 디자인 작업 요청</span><span class="nt-btn">후속 작업 불필요</span></div>
         <small class="nt-note">제품 정보가 자동으로 들어간 요청서가 열려요. 이 제품과 연결된 요청도 아래에 한 번에 보여요.</small></div>
       ${sec('신제품 론칭 현황')}
-      ${chain([['미정', 'req', '론칭일이 비어 있어요'], ['예정', 'req', '론칭일을 적었어요'], ['완료', 'req', '론칭일이 됐어요']], ['브랜드팀이 론칭일을 적으면 자동으로 바뀌어요'], '<div class="nt-loop">🔗 판매가 시작되면 「론칭 대표 URL」에 판매 페이지 주소를 적어 주세요. 「바로 이동」으로 열어 볼 수 있어요.</div>')}
+      ${chain([['미정', 'req', '론칭일이 비어 있어요'], ['예정', 'req', '론칭일을 적었어요'], ['완료', 'req', '론칭일이 됐어요']], ['브랜드팀이 론칭일을 적으면 자동으로 바뀌어요'], '<div class="nt-loop">🔗 판매가 시작되면 「론칭 대표 URL」에 판매 페이지 주소를 적어 주세요. 「바로 이동」으로 열어 볼 수 있어요.</div><div class="nt-loop">🔔 론칭일이나 대표 URL을 저장하면 모든 팀에 알림 종과 슬랙으로 알려줘요. 저장한 본인에게는 가지 않아요.</div>')}
       ${tips(['신제품 · 리뉴얼이 등록되면 위쪽에 <b>브랜드팀 확인 필요</b>가 떠요. 촬영이나 디자인이 필요하면 제품 창에서 바로 요청을 만들어 주세요.', '필요한 일이 없으면 「후속 작업 불필요」를 누르면 돼요.', '제품 정보(이름 · 사양 · 입고)는 물류/발주팀이 고쳐요.'])}`,
   },
   {

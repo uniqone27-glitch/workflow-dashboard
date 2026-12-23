@@ -679,6 +679,37 @@ create trigger t91_launch after insert on public.products for each row execute f
 create trigger t30_stamp  before update on public.launch_readiness for each row execute function public.stamp_row();
 create trigger t90_hist   after update on public.launch_readiness for each row execute function public.log_history('product', '', '');
 
+-- 론칭일 · 론칭 대표 URL 저장 → 모든 팀에 알림 (v1.79)
+create or replace function public.notify_launch() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  p_name text;
+  t      text;
+  b      text;
+begin
+  if new.launch_date is distinct from old.launch_date then
+    t := case when new.launch_date is null then '제품 론칭일 취소'
+              when new.launch_date > (now() at time zone 'Asia/Seoul')::date then '제품 론칭 예정'
+              else '제품 론칭 완료' end;
+  elsif new.launch_url is distinct from old.launch_url and new.launch_url is not null then
+    t := '제품 론칭 대표 URL ' || case when old.launch_url is null then '등록' else '변경' end;
+  else
+    return new;
+  end if;
+
+  select coalesce(retail_name, online_name) into p_name from public.products where id = new.product_id;
+  b := coalesce(p_name, '제품')
+       || coalesce(' · 론칭일 ' || to_char(new.launch_date, 'YYYY.MM.DD'), '')
+       || coalesce(chr(10) || new.launch_url, '');
+
+  insert into public.notifications (target_role, entity_type, entity_id, title, body, actor_id)
+  select r, 'product', new.product_id, t, b, auth.uid()
+    from unnest(array['admin', 'logistics', 'brand', 'design']) r;
+  return new;
+end $$;
+create or replace trigger t91_notify after update on public.launch_readiness
+  for each row execute function public.notify_launch();
+
 create trigger t10_guard  before insert or update on public.package_requests for each row
   execute function public.guard_request('logistics', 'status,assignee_id,assignee_ids,expected_date,work_memo,work_url,result_url,completed_date');
 create trigger t15_assignees before insert or update on public.package_requests for each row execute function public.sync_assignees();

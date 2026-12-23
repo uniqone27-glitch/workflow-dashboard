@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612231532';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612231532';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612231532';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612231532';
-import { openRequestForm, openProductForm } from './forms.js?v=202612231532';
-import { launchSummary, progCell, histText } from './views.js?v=202612231532';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612231545';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612231545';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612231545';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612231545';
+import { openRequestForm, openProductForm } from './forms.js?v=202612231545';
+import { launchSummary, progCell, histText } from './views.js?v=202612231545';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -819,7 +819,7 @@ function renderProduct(panel, pid) {
           <form class="launch-form form-grid">
             <label class="field wide"><span>론칭일</span><input class="input" type="date" name="launch_date" value="${esc(l.launch_date || '')}"></label>
             <label class="field wide"><span>론칭 대표 URL</span><input class="input" name="launch_url" value="${esc(l.launch_url || '')}" placeholder="https://"></label>
-            <div class="field wide"><div class="row"><div class="grow"></div><button class="btn btn-primary btn-sm">저장</button></div></div>
+            <div class="field wide"><div class="row"><small class="muted">저장하면 모든 팀에 알림(슬랙 포함)이 갑니다.</small><div class="grow"></div><button class="btn btn-primary btn-sm">저장</button></div></div>
           </form>` : fields([
             ['론칭일', fmtDate(l.launch_date), true], ['론칭 대표 URL', linkify(l.launch_url), true],
           ])}
@@ -857,7 +857,8 @@ function renderProduct(panel, pid) {
         await S.db.update('launch_readiness', { product_id: pid }, v);
         await loadTable('launch_readiness');
         lf.classList.remove('dirty');
-        toast('론칭 현황을 저장했습니다.');
+        const sent = (v.launch_date || null) !== (l.launch_date || null) || (v.launch_url && v.launch_url !== l.launch_url);
+        toast(`론칭 현황을 저장했습니다.${sent ? ' 모든 팀에 알림을 보냈습니다.' : ''}`);
         rerender();
         S.hooks.rerender();
       } catch (err) { toast(errMsg(err), 'error'); }
