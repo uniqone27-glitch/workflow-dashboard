@@ -1,15 +1,15 @@
 import { S, can, categoryList, requests, allRequests, requestTitle, requestType, requestBrand, product, pname, productThumb, requestThumb, requestThumbAtt, productThumbAtt, profileName,
-  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612231042';
-import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612231042';
-import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612231042';
-import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612231042';
-import { openDetail, openProduct } from './detail.js?v=202612231042';
-import { devReqView } from './devreq.js?v=202612231042';
-import { collabView } from './collab.js?v=202612231042';
-import { noticeView } from './notice.js?v=202612231042';
-import { calendarView } from './calendar.js?v=202612231042';
-import { PATCH_NOTES } from './patchnotes.js?v=202612231042';
-import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612231042';
+  brandName, launchOf, isOverdue, isOpen, dueThisWeek, sortRequests, designers, assigneesOf, isAssignee, assigneeNames, loadTable, ensureUrls, requestCategory, shootRetailName, shootOnlineName, shootColors, requestDept } from './store.js?v=202612231532';
+import { KINDS, ROLES, STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, statusGroup, PRIORITIES, CATEGORIES, PRODUCT_KINDS, LAUNCH_STATES, PACKAGE_TYPES, SHOOT_TYPES, fieldLabel } from './constants.js?v=202612231532';
+import { $, $$, esc, fmtDate, timeAgo, statusPill, priorityTag, options, toast, errMsg, debounce, today, confirmBox } from './ui.js?v=202612231532';
+import { bulkSelection, bulkBar, bindBulkBar, bindPicks, pickHead, pickCell } from './bulk.js?v=202612231532';
+import { openDetail, openProduct } from './detail.js?v=202612231532';
+import { devReqView } from './devreq.js?v=202612231532';
+import { collabView } from './collab.js?v=202612231532';
+import { noticeView } from './notice.js?v=202612231532';
+import { calendarView } from './calendar.js?v=202612231532';
+import { PATCH_NOTES } from './patchnotes.js?v=202612231532';
+import { openRequestForm, openProductForm, openDraftList, draftButton, syncDraftButton } from './forms.js?v=202612231532';
 
 export const ROUTES = [
   { name: 'notice', no: '00', label: '공지사항' },
@@ -84,7 +84,7 @@ function dashboardView(route, el) {
           ${newProducts.length ? newProducts.map((p) => `
             <button class="mini-row" data-product="${p.id}">${thumb(p.id)}
               <span class="grow"><strong>${esc(pname(p))}</strong><small>${esc(brandName(p.brand_id))} · ${esc(p.product_kind)} · 입고 ${fmtDate(p.arrival_date)}</small></span>
-              <span class="tag">${esc(launchOf(p.id).launch_state || '')}</span></button>`).join('') : '<p class="empty">등록된 제품이 없습니다.</p>'}
+              <span class="tag">론칭 ${launchState(launchOf(p.id))}</span></button>`).join('') : '<p class="empty">등록된 제품이 없습니다.</p>'}
         </div>
       </div>
       <div class="grid-3">
@@ -411,24 +411,23 @@ export function launchSummary(pid) {
   const pk = live(requests('package').filter((r) => r.product_id === pid));
   const sh = live(requests('shoot').filter((r) => r.product_id === pid));
   const ds = live(requests('design').filter((r) => r.product_id === pid));
-  const detail = ds.filter((r) => r.work_type.includes('상세페이지'));
-  const thumbs = ds.filter((r) => r.work_type.includes('썸네일'));
-  const prog = (list, need) => {
+  const page = ds.filter((r) => /썸네일|상세페이지/.test(r.work_type));   // 썸네일&상세페이지 합쳐서 집계 (v1.78)
+  const prog = (list, required) => {
     const done = list.filter((r) => statusGroup(r.status) === '완료').length;
-    if (need === '불필요' && !list.length) return { cls: 'na', text: '불필요' };
-    if (!list.length) return need === '필요' ? { cls: 'warn', text: '필요 · 미요청' } : { cls: 'na', text: need === '미정' ? '미정' : '-' };
+    if (!list.length) return required ? { cls: 'warn', text: '필요 · 미요청' } : { cls: 'na', text: '미정' };
     if (done === list.length) return { cls: 'done', text: `완료 ${done}/${list.length}` };
     const wip = list.some((r) => statusGroup(r.status) !== '요청');
     return { cls: wip ? 'wip' : 'req', text: `${wip ? '진행중' : '요청'} ${done}/${list.length}` };
   };
   return {
     l, pk, sh, ds,
-    package: prog(pk, '필요'),
-    shoot: prog(sh, l.shoot_needed),
-    detail: prog(detail, l.detail_needed),
-    thumb: prog(thumbs, l.thumb_needed),
+    package: prog(pk, true),
+    shoot: prog(sh),
+    page: prog(page),
+    launch: { cls: { 미정: 'na', 예정: 'wip', 완료: 'done' }[launchState(l)], text: launchState(l) },
   };
 }
+const launchState = (l) => (!l.launch_date ? '미정' : l.launch_date > today() ? '예정' : '완료');
 export const progCell = (p) => `<span class="prog prog-${p.cls}">${esc(p.text)}</span>`;
 
 function productsView(route, el) {
@@ -453,22 +452,22 @@ function productsView(route, el) {
       if (f.brand && String(p.brand_id) !== f.brand) return false;
       if (f.category && p.category !== f.category) return false;
       if (f.kind && p.product_kind !== f.kind) return false;
-      if (f.launch && l.launch_state !== f.launch) return false;
+      if (f.launch && launchState(l) !== f.launch) return false;
       if (f.followup && l.followup !== f.followup) return false;
       if (q && ![p.code, p.online_name, p.retail_name].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     $('#presults', el).innerHTML = list.length ? `<div class="table-scroll"><table class="table">
       <thead><tr><th></th><th>관리번호</th><th>브랜드</th><th>유통 제품명(한글)</th><th>카테고리</th><th>구분</th><th>입고 예정 (수량)</th>
-        <th>패키지</th><th>촬영</th><th>상세페이지</th><th>썸네일</th><th>론칭 예정일</th><th>론칭 준비 상태</th></tr></thead>
+        <th>패키지</th><th>촬영</th><th>썸네일&amp;상세페이지</th><th>론칭</th><th>론칭일</th></tr></thead>
       <tbody>${list.map((p) => {
         const s = launchSummary(p.id);
         return `<tr data-pid="${p.id}">
           <td>${thumb(p.id, 'sm')}</td><td class="mono">${esc(p.code)}</td><td>${esc(brandName(p.brand_id))}</td>
           <td class="title-cell"><strong>${esc(pname(p))}</strong><small>${p.online_name && p.online_name !== p.retail_name ? `온라인: ${esc(p.online_name)}` : ''}</small></td>
           <td>${esc(p.category)}</td><td>${esc(p.product_kind)}</td><td>${fmtDate(p.arrival_date)}${p.arrival_qty != null ? `<small class="muted"> · ${esc(p.arrival_qty)}개</small>` : ''}</td>
-          <td>${progCell(s.package)}</td><td>${progCell(s.shoot)}</td><td>${progCell(s.detail)}</td><td>${progCell(s.thumb)}</td>
-          <td>${fmtDate(s.l.launch_date)}</td><td><span class="launch launch-${LAUNCH_STATES.indexOf(s.l.launch_state)}">${esc(s.l.launch_state || '-')}</span></td>
+          <td>${progCell(s.package)}</td><td>${progCell(s.shoot)}</td><td>${progCell(s.page)}</td><td>${progCell(s.launch)}</td>
+          <td>${fmtDate(s.l.launch_date)}</td>
         </tr>`;
       }).join('')}</tbody></table></div>` : '<p class="empty big">등록된 제품이 없습니다.</p>';
     $$('tr[data-pid]', el).forEach((tr) => tr.addEventListener('click', () => openProduct(tr.dataset.pid)));

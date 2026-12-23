@@ -23,8 +23,8 @@ export const statusGroup = (s) => (s === '요청' ? '요청' : s === DONE_STATUS
 export const PRIORITIES = ['긴급', '높음', '보통', '낮음'];
 export const PRIORITY_RANK = { 긴급: 0, 높음: 1, 보통: 2, 낮음: 3 };
 export const PRODUCT_KINDS = ['신제품', '리뉴얼', '패키지 변경'];
-export const LAUNCH_STATES = ['준비 전', '준비중', '론칭 준비 완료', '론칭 완료'];
-export const NEED_STATES = ['미정', '필요', '불필요'];
+// 론칭 상태는 론칭일로 자동 판단: 날짜 없음 = 미정, 오늘 이후 = 예정, 오늘이거나 지남 = 완료 (v1.78)
+export const LAUNCH_STATES = ['미정', '예정', '완료'];
 
 // 업무 유형별 메타 정보
 export const KINDS = {
@@ -278,6 +278,6 @@ export const FIELD_LABELS = {
   online_name: '온라인 제품명', retail_name: '유통 제품명(한글)', sku: '제품 코드/SKU', category: '카테고리',
   product_kind: '요청 구분', arrival_date: '입고 예정일', arrival_qty: '입고 예정 수량(옵션 총 수량 합계)', specs: '상세 사양', options: '옵션',
   spec_changes: '사양 변경사항', spec_notes: '추가 설명', followup: '후속 업무', shoot_needed: '촬영 필요',
-  detail_needed: '상세페이지 필요', thumb_needed: '썸네일 필요', launch_date: '론칭 예정일',
+  detail_needed: '상세페이지 필요', thumb_needed: '썸네일 필요', launch_date: '론칭일', launch_url: '론칭 대표 URL',
   launch_state: '론칭 준비 상태', note: '메모',
 };

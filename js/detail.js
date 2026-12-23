@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612231042';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, NEED_STATES, LAUNCH_STATES, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612231042';
-import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612231042';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612231042';
-import { openRequestForm, openProductForm } from './forms.js?v=202612231042';
-import { launchSummary, progCell, histText } from './views.js?v=202612231042';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612231532';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612231532';
+import { $, $$, esc, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612231532';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612231532';
+import { openRequestForm, openProductForm } from './forms.js?v=202612231532';
+import { launchSummary, progCell, histText } from './views.js?v=202612231532';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -808,27 +808,20 @@ function renderProduct(panel, pid) {
         </section>
       </div>
       <div>
-        <section class="section launch-box"><h3>신제품 론칭 준비 현황</h3>
+        <section class="section launch-box"><h3>신제품 론칭 현황</h3>
           <div class="launch-grid">
             <div><span>패키지 디자인</span>${progCell(s.package)}</div>
             <div><span>촬영</span>${progCell(s.shoot)}</div>
-            <div><span>상세페이지</span>${progCell(s.detail)}</div>
-            <div><span>썸네일</span>${progCell(s.thumb)}</div>
+            <div><span>썸네일&amp;상세페이지</span>${progCell(s.page)}</div>
+            <div><span>론칭</span>${progCell(s.launch)}</div>
           </div>
           ${can.launch() ? `
           <form class="launch-form form-grid">
-            <label class="field"><span>후속 업무</span><select class="input" name="followup">${options(['미확인', '후속 진행', '후속 불필요'], l.followup)}</select></label>
-            <label class="field"><span>론칭 예정일</span><input class="input" type="date" name="launch_date" value="${esc(l.launch_date || '')}"></label>
-            <label class="field"><span>촬영 필요</span><select class="input" name="shoot_needed">${options(NEED_STATES, l.shoot_needed)}</select></label>
-            <label class="field"><span>상세페이지 필요</span><select class="input" name="detail_needed">${options(NEED_STATES, l.detail_needed)}</select></label>
-            <label class="field"><span>썸네일 필요</span><select class="input" name="thumb_needed">${options(NEED_STATES, l.thumb_needed)}</select></label>
-            <label class="field"><span>론칭 준비 상태</span><select class="input" name="launch_state">${options(LAUNCH_STATES, l.launch_state)}</select></label>
-            <label class="field wide"><span>메모</span><input class="input" name="note" value="${esc(l.note || '')}"></label>
-            <div class="wide row"><span class="muted small">패키지 완료 ≠ 론칭 완료. 필요한 작업이 모두 끝났는지 확인 후 상태를 바꾸세요.</span><div class="grow"></div><button class="btn btn-primary btn-sm">저장</button></div>
+            <label class="field wide"><span>론칭일</span><input class="input" type="date" name="launch_date" value="${esc(l.launch_date || '')}"></label>
+            <label class="field wide"><span>론칭 대표 URL</span><input class="input" name="launch_url" value="${esc(l.launch_url || '')}" placeholder="https://"></label>
+            <div class="field wide"><div class="row"><div class="grow"></div><button class="btn btn-primary btn-sm">저장</button></div></div>
           </form>` : fields([
-            ['후속 업무', esc(l.followup)], ['론칭 예정일', fmtDate(l.launch_date)],
-            ['촬영 필요', esc(l.shoot_needed)], ['상세페이지 필요', esc(l.detail_needed)], ['썸네일 필요', esc(l.thumb_needed)],
-            ['론칭 준비 상태', `<b>${esc(l.launch_state)}</b>`], ['메모', esc(l.note || '-'), true],
+            ['론칭일', fmtDate(l.launch_date), true], ['론칭 대표 URL', linkify(l.launch_url), true],
           ])}
         </section>
         <section class="section"><h3>패키지 디자인 요청</h3>${reqList('package', allOf('package'))}</section>
@@ -864,13 +857,13 @@ function renderProduct(panel, pid) {
         await S.db.update('launch_readiness', { product_id: pid }, v);
         await loadTable('launch_readiness');
         lf.classList.remove('dirty');
-        toast('론칭 준비 현황을 저장했습니다.');
+        toast('론칭 현황을 저장했습니다.');
         rerender();
         S.hooks.rerender();
       } catch (err) { toast(errMsg(err), 'error'); }
     });
   }
-  bindUrlInputs(el, ['figma_url', 'result_figma_url', 'share_path', 'result_url']);
+  bindUrlInputs(el, ['launch_url']);
   bindAttachments(el, rerender);
   bindComments(el, rerender);
   const imgs = attachmentsOf('product', pid).filter(isImage).map((a) => a.storage_path);

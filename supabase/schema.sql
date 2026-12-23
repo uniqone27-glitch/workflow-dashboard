@@ -149,6 +149,7 @@ create table public.launch_readiness (
   detail_needed  text not null default '미정' check (detail_needed in ('미정','필요','불필요')),
   thumb_needed   text not null default '미정' check (thumb_needed  in ('미정','필요','불필요')),
   launch_date    date,
+  launch_url     text,                             -- 론칭 대표 URL (v1.78)
   launch_state   text not null default '준비 전'
                  check (launch_state in ('준비 전','준비중','론칭 준비 완료','론칭 완료')),
   note           text,
