@@ -706,5 +706,17 @@ select.ss-native { display: none !important; }
 .spec-val { min-height: 36px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; font-weight: 500;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spec-box.wide .spec-val { white-space: normal; line-height: 1.5; }
+/* v1.82 케어 가이드: 번호는 자동 */
+.care-box { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.care-label { font-size: 12px; color: var(--text-2); }
+.care-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: care; }
+.care-rows li { counter-increment: care; display: flex; align-items: center; gap: 8px; }
+.care-rows li::before { content: counter(care) "."; flex: none; min-width: 18px; text-align: right; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.care-rows li .input { flex: 1; min-width: 0; }
+.care-rows .chip-x { padding: 6px; font-size: 12px; }
+.care-rows.view { gap: 4px; }
+.care-rows.view li { align-items: baseline; }
+.care-rows.view li::before { min-width: 0; }
+.spec-val.care-val { white-space: normal; line-height: 1.5; }
 .spec-form .variant-view + .variant-view { margin-top: 12px; }
 .spec-form .variant-view > b { display: block; margin-bottom: 6px; font-size: 13px; }

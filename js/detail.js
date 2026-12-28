@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612281549';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612281549';
-import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612281549';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612281549';
-import { openRequestForm, openProductForm } from './forms.js?v=202612281549';
-import { launchSummary, progCell, histText } from './views.js?v=202612281549';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612281559';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612281559';
+import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612281559';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612281559';
+import { openRequestForm, openProductForm } from './forms.js?v=202612281559';
+import { launchSummary, progCell, histText } from './views.js?v=202612281559';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -426,7 +426,7 @@ function fmtVal(k, v) {
   if (k.endsWith('_id') && typeof v === 'string' && k !== 'product_id' && k !== 'shoot_request_id') return profileName(v);
   if (k === 'brand_id') return brandName(v);
   if (Array.isArray(v)) return v.map((x) => (typeof x === 'object' ? Object.values(x).filter(Boolean).join('/') : x)).join(', ') || '(없음)';
-  if (typeof v === 'object') return Object.entries(v).filter(([, x]) => x).map(([a, b]) => `${specLabel(a)}: ${b}`).join(', ');
+  if (typeof v === 'object') return Object.entries(v).filter(([, x]) => x).map(([a, b]) => `${specLabel(a)}: ${Array.isArray(b) ? b.map((x, i) => `${i + 1}. ${x}`).join(' ') : typeof b === 'object' ? fmtVal(a, b) : b}`).join(', ');
   if (typeof v === 'boolean') return v ? '예' : '아니오';
   return String(v);
 }
@@ -448,17 +448,53 @@ export function fields(rows) {
 
 // 디자인 작업 요청 등록 제품: 작성 창의 「1. 브랜드·제품」 칸과 같은 모양 (이미지 · 온라인명/유통명 · 등록된 스펙 전체)
 // 요청서 상세(v1.81)와 임시저장 미리보기(v1.74)가 함께 씀
-export function designProductView(p, mp) {
+export function designProductView(p, mp, care = careView(mp?.care_guide)) {
   const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
   const names = [['온라인명(한글)', mp?.online_name ?? p.online_name], ['온라인명(영문)', mp?.online_name_en], ['유통명(한글)', p.retail_name], ['유통명(영문)', p.retail_name_en]];
   return `<p class="muted small">${[brandName(p.brand_id), pname(p), p.category, p.product_kind].filter(Boolean).map((x) => esc(x)).join(' · ')} · <span class="mono">${esc(p.code)}</span></p>
     <div class="product-info spec-form">${productGallery(p.id)}
-      <div class="grow"><div class="spec-boxes name-boxes">${names.map(box).join('')}</div><div style="margin-top:10px">${specFields(p)}</div></div>
+      <div class="grow"><div class="spec-boxes name-boxes">${names.map(box).join('')}</div><div style="margin-top:10px">${specFields(p)}</div>${care}</div>
     </div>`;
 }
 
+// 케어 가이드 (v1.82): 특이사항 아래 번호 붙은 줄. 저장은 design_requests.manual_product.care_guide (글 배열)
+export function careView(list) {
+  const rows = (list || []).filter(Boolean);
+  return `<div class="care-box"><span class="care-label">케어 가이드</span>
+    <div class="spec-val care-val">${rows.length ? `<ol class="care-rows view">${rows.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '<span class="muted">-</span>'}</div></div>`;
+}
+const careRow = (t = '') => `<li><input class="input" data-care value="${esc(t)}" placeholder="예: 마른 부드러운 천으로 가볍게 닦아 주세요"><button type="button" class="chip-x" data-rm-care title="줄 삭제">✕</button></li>`;
+export function careEditor(list, foot = '') {
+  return `<div class="care-box"><span class="care-label">케어 가이드</span>
+    <ol class="care-rows">${(list?.length ? list : ['']).map(careRow).join('')}</ol>
+    <div class="row gap-sm"><button type="button" class="btn btn-sm" data-add-care>+ 줄 추가</button>${foot}</div></div>`;
+}
+export const readCare = (root) => $$('[data-care]', root).map((i) => i.value.trim());
+// 줄 추가 · 삭제 (번호는 CSS 가 자동으로 붙임). Enter = 다음 줄
+export function bindCare(root) {
+  const ol = $('.care-rows:not(.view)', root);
+  if (!ol) return;
+  const changed = () => ol.dispatchEvent(new Event('input', { bubbles: true }));
+  const add = (after) => {
+    if (after) after.insertAdjacentHTML('afterend', careRow()); else ol.insertAdjacentHTML('beforeend', careRow());
+    $('input', after ? after.nextElementSibling : ol.lastElementChild).focus();
+  };
+  $('[data-add-care]', root).addEventListener('click', () => add());
+  ol.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm-care]');
+    if (!b) return;
+    if (ol.children.length > 1) b.closest('li').remove(); else $('input', ol).value = '';
+    changed();
+  });
+  ol.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches('[data-care]')) return;
+    e.preventDefault();
+    if (!e.isComposing && e.target.value.trim()) add(e.target.closest('li'));   // 한글 조합 중 Enter 는 글자 확정만
+  });
+}
+
 // 디자인 작업 요청 「직접 입력」 제품 (v1.67)
-export function manualProductCard(mp) {
+export function manualProductCard(mp, care = careView(mp.care_guide)) {
   const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', mp.retail_name], ['유통명(영문)', mp.retail_name_en]];
   const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
   return `<div class="product-card spec-form"><div class="grow">
@@ -466,6 +502,7 @@ export function manualProductCard(mp) {
     <div class="spec-boxes name-boxes">${names.map(box).join('')}</div>
     <div class="spec-boxes">${box(['카테고리', mp.category])}</div>
     ${mp.category || mp.spec_notes ? `<div style="margin-top:10px">${specFields({ category: mp.category, specs: mp.specs || {}, spec_notes: mp.spec_notes })}</div>` : ''}
+    ${care}
   </div></div>`;
 }
 
@@ -519,7 +556,8 @@ function renderRequest(panel, kind, id) {
   const wipStage = r.status === WIP_STAGE;
   const archStage = r.status === ARCHIVE_STAGE;
   // 다시 그릴 때(파일 업로드 등) 화면에서 고른 진행 상태는 저장 전이라도 그대로 유지 (v1.50)
-  const rerender = () => { const t = el.scrollTop; panel._pick = $('.section.work [name=status]:checked', el)?.value; renderRequest(panel, kind, id); el.scrollTop = t; };
+  // 저장하지 않은 케어 가이드도 유지 (v1.82)
+  const rerender = () => { const t = el.scrollTop; panel._pick = $('.section.work [name=status]:checked', el)?.value; const cf = $('.care-form.dirty', el); panel._care = cf && readCare(cf); renderRequest(panel, kind, id); el.scrollTop = t; };
 
   const reqRows = {
     package: [
@@ -566,6 +604,12 @@ function renderRequest(panel, kind, id) {
   const urlCol = kind === 'design' ? ['figma_url', 'Figma 작업 URL'] : null;
   const showResult = kind !== 'package';
   const linkedDesigns = kind === 'shoot' ? requests('design').filter((d) => d.shoot_request_id === id) : [];
+  // 케어 가이드 (v1.82): 요청 부서는 이 화면에서 바로 적고 저장, 디자인팀은 보기만. 예전 양식 요청에는 없음
+  const careKeep = panel._care;
+  panel._care = null;
+  const care = kind !== 'design' || designLegacy(r) ? '' : editable
+    ? `<form class="care-form ${careKeep ? 'dirty' : ''}" novalidate>${careEditor(careKeep || r.manual_product?.care_guide, '<button class="btn btn-sm btn-primary">케어 가이드 저장</button>')}</form>`
+    : careView(r.manual_product?.care_guide);
 
   el.innerHTML = `
     <div class="drawer-head">
@@ -585,8 +629,8 @@ function renderRequest(panel, kind, id) {
     </div>
     ${r.cancelled ? `<div class="notice">취소된 요청입니다.${r.cancel_reason ? ` 사유: ${esc(r.cancel_reason)}` : ''}</div>` : ''}
 
-    <section class="section">${kind === 'design' && p ? `${designProductView(p, r.manual_product)}<button class="btn-link" style="margin-top:8px" data-open-product="${p.id}">제품 상세 · 연관 업무 보기 →</button>`
-      : kind === 'design' && r.manual_product ? manualProductCard(r.manual_product)
+    <section class="section">${kind === 'design' && p ? `${designProductView(p, r.manual_product, care)}<button class="btn-link" style="margin-top:8px" data-open-product="${p.id}">제품 상세 · 연관 업무 보기 →</button>`
+      : kind === 'design' && r.manual_product ? manualProductCard(r.manual_product, care)
       : p || kind !== 'shoot' ? productCard(p, { specs: true }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}</section>
     ${kind === 'design' && Array.isArray(r.core_points) && r.core_points.length ? `<section class="section"><h3>마케팅 소구 포인트(3-CORE)</h3>${coreTable(r.core_points)}</section>` : ''}
 
@@ -666,6 +710,28 @@ function renderRequest(panel, kind, id) {
     if (!(await confirmBox(`${r.code} 업무를 완전히 삭제합니다. 되돌릴 수 없습니다. (일반적으로는 '요청 취소'를 권장합니다)`, { danger: true, ok: '영구 삭제' }))) return;
     try { await S.db.remove(meta.table, { id }); await loadTable(meta.table); toast('삭제했습니다.'); panel.close(); S.hooks.rerender(); } catch (e) { toast(errMsg(e), 'error'); }
   });
+
+  const cf = $('.care-form', el);
+  if (cf) {
+    bindCare(cf);
+    cf.addEventListener('input', () => cf.classList.add('dirty'));
+    cf.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const list = readCare(cf).filter(Boolean);
+      const cur = findRequest(kind, id)?.manual_product || {};
+      if (JSON.stringify(list) === JSON.stringify(cur.care_guide || [])) { cf.classList.remove('dirty'); return toast('변경된 내용이 없습니다.'); }
+      const next = { ...cur, care_guide: list };
+      if (!list.length) delete next.care_guide;
+      try {
+        await S.db.update(meta.table, { id }, { manual_product: Object.keys(next).length ? next : null });
+        await loadTable(meta.table);
+        cf.classList.remove('dirty');
+        toast('케어 가이드를 저장했습니다.');
+        rerender();
+        S.hooks.rerender();
+      } catch (err) { toast(errMsg(err), 'error'); }
+    });
+  }
 
   const rf = $('.req-status-form', el);
   rf?.addEventListener('submit', async (e) => {

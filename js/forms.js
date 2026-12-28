@@ -1,9 +1,9 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612281549';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612281559';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612281549';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612281549';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612281549';
-import { draftView, draftTitle, draftSub } from './draftview.js?v=202612281549';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612281559';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612281559';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612281559';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612281559';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -231,6 +231,7 @@ function manualProductBlock(mp = {}) {
       </div>
       ${list.length ? `<div class="spec-boxes">${list.map((s) => `<label class="spec-box${s.wide || s.type === 'textarea' ? ' wide' : ''}"><span>${esc(s.label)}</span>${inp(s)}</label>`).join('')}</div>` : ''}
       <div class="spec-boxes"><label class="spec-box wide"><span>특이사항</span><textarea class="input" rows="2" data-mp="spec_notes">${esc(mp.spec_notes || '')}</textarea></label></div>
+      ${careEditor(mp.care_guide)}
       <p class="muted small">등록되지 않은 제품입니다. 온라인명·유통명 중 하나 이상과 아는 스펙을 적어 주세요.</p>
     </div></div>`;
 }
@@ -238,12 +239,14 @@ function readManualProduct(root, prev = {}) {
   const mp = { ...prev, specs: { ...(prev.specs || {}) } };
   $$('[data-mp]', root).forEach((i) => { mp[i.dataset.mp] = i.value.trim(); });
   $$('[data-mspec]', root).forEach((i) => { mp.specs[i.dataset.mspec] = i.value.trim(); });
+  if ($('[data-care]', root)) mp.care_guide = readCare(root);
   return mp;
 }
 function cleanManualProduct(mp = {}) {
   const list = (CATEGORY_SPECS[mp.category] || []).map((s) => s.key);
   const specs = Object.fromEntries(Object.entries(mp.specs || {}).filter(([k, v]) => list.includes(k) && v));
-  const out = Object.fromEntries(Object.entries(mp).filter(([k, v]) => k !== 'specs' && v));
+  const care = (mp.care_guide || []).filter(Boolean);
+  const out = Object.fromEntries(Object.entries({ ...mp, care_guide: care.length ? care : null }).filter(([k, v]) => k !== 'specs' && v));
   if (Object.keys(specs).length) out.specs = specs;
   return out;
 }
@@ -266,7 +269,7 @@ function productInfo(pid, kind, { compact = false, mp = {} } = {}) {
   if (compact) return `
     <div class="product-info spec-form">
       ${productGallery(pid)}
-      <div class="grow">${kind === 'design' ? productNameBoxes(p, mp) : ''}<div style="margin-top:10px">${specFields(p)}</div></div>
+      <div class="grow">${kind === 'design' ? productNameBoxes(p, mp) : ''}<div style="margin-top:10px">${specFields(p)}</div>${kind === 'design' && manualReady() ? careEditor(mp.care_guide) : ''}</div>
     </div>`;
   const open = requests(kind).filter((r) => r.product_id === pid && !r.cancelled && !isDone(r));
   return `
@@ -669,6 +672,7 @@ export function openRequestForm(kind, opts = {}) {
     const missing = $$('img[data-src-path]', body).filter((im) => !im.getAttribute('src')).map((im) => im.dataset.srcPath);
     if (missing.length) ensureUrls(missing).then(() => $$('img[data-src-path]', body).forEach((im) => { if (S.urls[im.dataset.srcPath]) im.src = S.urls[im.dataset.srcPath]; }));
     bindPkgSpec(body);
+    bindCare(body);
     // 촬영 컬러: 옵션별 행 추가·삭제
     $('[data-add-color]', body)?.addEventListener('click', () => {
       snapshot();
@@ -792,8 +796,9 @@ export function openRequestForm(kind, opts = {}) {
         if (!mpName(mp)) missing.push('제품명(온라인명 또는 유통명)');
         req.manual_product = mp;
       } else if (state.productId && manualReady() && !(edit && designLegacy(edit))) {
-        // 등록 제품: 요청자가 적은 온라인명(한글/영문)만 저장 (v1.68)
-        const nm = Object.fromEntries(['online_name', 'online_name_en'].map((k) => [k, (state.mp[k] || '').trim()]).filter(([, v]) => v));
+        // 등록 제품: 요청자가 적은 케어 가이드(v1.82) · 온라인명(한글/영문)만 저장 (v1.68)
+        const care = (state.mp.care_guide || []).filter(Boolean);
+        const nm = { ...(care.length ? { care_guide: care } : {}), ...Object.fromEntries(['online_name', 'online_name_en'].map((k) => [k, (state.mp[k] || '').trim()]).filter(([, v]) => v)) };
         if (Object.keys(nm).length) req.manual_product = nm;
         else if (edit?.manual_product) req.manual_product = null;
       } else if (edit?.manual_product) req.manual_product = null;
