@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612231552';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612231552';
-import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612231552';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612231552';
-import { openRequestForm, openProductForm } from './forms.js?v=202612231552';
-import { launchSummary, progCell, histText } from './views.js?v=202612231552';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612281549';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612281549';
+import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612281549';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612281549';
+import { openRequestForm, openProductForm } from './forms.js?v=202612281549';
+import { launchSummary, progCell, histText } from './views.js?v=202612281549';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -446,10 +446,15 @@ export function fields(rows) {
   return `<dl class="fields">${rows.filter(Boolean).map(([k, v, wide]) => `<div class="${wide ? 'wide' : ''}"><dt>${k}</dt><dd>${v === '' || v === null || v === undefined ? '-' : v}</dd></div>`).join('')}</dl>`;
 }
 
-// 디자인 작업 요청: 등록 제품 + 요청서에 적은 온라인명 (v1.68)
-export function productNamesRow(p, mp) {
-  const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', p.retail_name], ['유통명(영문)', p.retail_name_en]];
-  return `<div class="spec-form" style="margin-top:12px"><div class="spec-boxes name-boxes">${names.map(([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`).join('')}</div></div>`;
+// 디자인 작업 요청 등록 제품: 작성 창의 「1. 브랜드·제품」 칸과 같은 모양 (이미지 · 온라인명/유통명 · 등록된 스펙 전체)
+// 요청서 상세(v1.81)와 임시저장 미리보기(v1.74)가 함께 씀
+export function designProductView(p, mp) {
+  const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
+  const names = [['온라인명(한글)', mp?.online_name ?? p.online_name], ['온라인명(영문)', mp?.online_name_en], ['유통명(한글)', p.retail_name], ['유통명(영문)', p.retail_name_en]];
+  return `<p class="muted small">${[brandName(p.brand_id), pname(p), p.category, p.product_kind].filter(Boolean).map((x) => esc(x)).join(' · ')} · <span class="mono">${esc(p.code)}</span></p>
+    <div class="product-info spec-form">${productGallery(p.id)}
+      <div class="grow"><div class="spec-boxes name-boxes">${names.map(box).join('')}</div><div style="margin-top:10px">${specFields(p)}</div></div>
+    </div>`;
 }
 
 // 디자인 작업 요청 「직접 입력」 제품 (v1.67)
@@ -580,9 +585,9 @@ function renderRequest(panel, kind, id) {
     </div>
     ${r.cancelled ? `<div class="notice">취소된 요청입니다.${r.cancel_reason ? ` 사유: ${esc(r.cancel_reason)}` : ''}</div>` : ''}
 
-    <section class="section">${kind === 'design' && !p && r.manual_product ? manualProductCard(r.manual_product)
-      : p || kind !== 'shoot' ? productCard(p, { specs: kind !== 'design' }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}
-      ${kind === 'design' && p && r.manual_product ? productNamesRow(p, r.manual_product) : ''}</section>
+    <section class="section">${kind === 'design' && p ? `${designProductView(p, r.manual_product)}<button class="btn-link" style="margin-top:8px" data-open-product="${p.id}">제품 상세 · 연관 업무 보기 →</button>`
+      : kind === 'design' && r.manual_product ? manualProductCard(r.manual_product)
+      : p || kind !== 'shoot' ? productCard(p, { specs: true }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}</section>
     ${kind === 'design' && Array.isArray(r.core_points) && r.core_points.length ? `<section class="section"><h3>마케팅 소구 포인트(3-CORE)</h3>${coreTable(r.core_points)}</section>` : ''}
 
     <section class="section">

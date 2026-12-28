@@ -1,9 +1,9 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612231552';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612281549';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612231552';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612231552';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612231552';
-import { draftView, draftTitle, draftSub } from './draftview.js?v=202612231552';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612281549';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612281549';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields } from './detail.js?v=202612281549';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612281549';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -173,7 +173,8 @@ function readProductSection(root) {
 
 // ---------------------------------------------------------------- 제품 선택 / 자동 표시
 function productPicker(selected, { required = true, brandFilter = null, manual = false, flat = false } = {}) {
-  const list = S.data.products.filter((p) => !brandFilter || String(p.brand_id) === String(brandFilter));
+  // 이미 연결된 제품은 브랜드가 달라도 목록에 남김: 수정 저장할 때 연결이 끊기지 않게 (v1.81)
+  const list = S.data.products.filter((p) => !brandFilter || String(p.brand_id) === String(brandFilter) || p.id === selected);
   const byBrand = {};
   list.forEach((p) => { (byBrand[brandName(p.brand_id)] ||= []).push(p); });
   return `<select class="input" name="product_id" ${required ? 'required' : ''}>
@@ -530,7 +531,8 @@ export function openRequestForm(kind, opts = {}) {
   const existingAtts = () => (edit ? [...attachmentsOf(kind, edit.id), ...(kind === 'package' ? productImages(edit.product_id) : [])] : [])
     .filter((a) => !state.removeAtt.has(a.id));
   if (kind === 'design') {
-    state.manual = draftPayload.manual ?? !!edit?.manual_product;
+    // 등록 제품도 온라인명을 적으면 manual_product 가 있으므로, 제품 연결이 없을 때만 「직접 입력」 (v1.81)
+    state.manual = draftPayload.manual ?? (!!edit?.manual_product && !edit.product_id);
     state.mp = draftPayload.mp || edit?.manual_product || {};
   }
   if (kind === 'design' && create && !state.req.brand_id && state.productId) state.req.brand_id = product(state.productId)?.brand_id;
