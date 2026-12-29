@@ -1,9 +1,9 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612291532';
+import { S, can, byUploaded, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612291659';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612291532';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612291532';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612291532';
-import { draftView, draftTitle, draftSub } from './draftview.js?v=202612291532';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612291659';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612291659';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612291659';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612291659';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -212,7 +212,7 @@ const readCore = (root) => $$('.core-table tbody tr', root).map((tr) => Object.f
 const cleanCore = (rows) => (rows || []).map((x) => Object.fromEntries(CORE_COLS.map(([k]) => [k, String(x[k] || '').trim()]))).filter((x) => x.kbf || x.pod || x.usp);
 const MP_NAMES = [['online_name', '온라인명(한글)'], ['online_name_en', '온라인명(영문)'], ['retail_name', '유통명(한글)'], ['retail_name_en', '유통명(영문)']];
 export const mpName = (mp) => (mp && (mp.retail_name || mp.online_name || mp.retail_name_en || mp.online_name_en)) || '';
-function manualProductBlock(mp = {}) {
+function manualProductBlock(mp = {}, edit = null) {
   const sp = mp.specs || {};
   const list = CATEGORY_SPECS[mp.category] || [];
   const multi = sp.option_mode === 'multi';
@@ -241,6 +241,9 @@ function manualProductBlock(mp = {}) {
       <button type="button" class="btn btn-sm" data-mvadd>+ 옵션 추가</button>` : grid(sp)}`;
   return `
     <div class="product-info spec-form manual-prod"><div class="grow">
+      <div class="mimg-box"><span class="care-label">제품 이미지</span>
+        ${edit ? '<div class="file-list existing" data-existing="product_image"></div>' : ''}
+        ${fileDrop('prodimg', { accept: 'image/*', text: edit ? '이미지 추가 (저장 시 업로드)' : '이미지 파일 선택 (여러 장 가능)' })}</div>
       <div class="spec-boxes name-boxes">
         ${MP_NAMES.map(([k, l]) => `<label class="spec-box"><span>${l}</span><input class="input" data-mp="${k}" value="${esc(mp[k] || '')}"></label>`).join('')}
       </div>
@@ -661,8 +664,9 @@ export function openRequestForm(kind, opts = {}) {
     const box = $('.manual-prod', body);
     if (!box) return;
     const redraw = (focusSel) => {
-      box.outerHTML = manualProductBlock(state.mp);
+      box.outerHTML = manualProductBlock(state.mp, edit);
       const next = $('.manual-prod', body);
+      drawFiles();
       bindCare(next);
       bindManualProduct();
       if (focusSel) $$(focusSel, next).pop()?.focus();
@@ -756,7 +760,7 @@ export function openRequestForm(kind, opts = {}) {
       top = `<fieldset class="pick"><legend>1. 브랜드·제품</legend><div class="form-grid">
         <label class="field"><span>브랜드 <b class="req">*</b></span><select class="input" name="brand_id" required>${options(brands.map((b) => [String(b.id), b.name]), String(state.req.brand_id ?? ''), { empty: '선택' })}</select></label>
         <label class="field"><span>제품(선택사항)</span>${productPicker(picked, { required: false, brandFilter: state.req.brand_id, flat: !legacy, manual: canManual })}</label>
-        </div>${state.productId ? productInfo(state.productId, 'design', { compact: !legacy, mp: state.mp }) : picked === '__manual' ? manualProductBlock(state.mp) : ''}</fieldset>`;
+        </div>${state.productId ? productInfo(state.productId, 'design', { compact: !legacy, mp: state.mp }) : picked === '__manual' ? manualProductBlock(state.mp, edit) : ''}</fieldset>`;
     }
     body.innerHTML = `${top}<div class="req-fields">${requestFields(kind, state.req, { create, multiType: create ? opts.multiType : null })}</div>`;
     opts.multiType = null;
@@ -850,14 +854,18 @@ export function openRequestForm(kind, opts = {}) {
       list.innerHTML = arr.map((f, i) => `<span class="file-chip">${isImgFile(f) ? `<img src="${esc(f._url || (f._url = URL.createObjectURL(f)))}" alt="">` : ''}${esc(f.name)}
         <button type="button" class="chip-x" data-unpick="${list.dataset.picked}:${i}" title="선택 취소">✕</button></span>`).join('');
     });
-    const ex = $('[data-existing]', body);
-    if (ex) {
-      const list = existingAtts();
+    // 직접 입력 제품의 이미지(v1.84)는 제품 칸에, 나머지는 「참고 이미지 첨부」 칸에
+    const imgBox = $('[data-existing=product_image]', body);
+    $$('[data-existing]', body).forEach((ex) => {
+      const mine = (a) => !imgBox || (a.kind === 'product_image') === (ex === imgBox);
+      const list = existingAtts().filter(mine);
+      if (ex === imgBox) list.sort(byUploaded);
+      const removed = [...state.removeAtt].filter((id) => { const a = S.data.attachments.find((x) => x.id === id); return a && mine(a); }).length;
       ex.innerHTML = list.length ? list.map((a) => `<span class="file-chip">${isImgAtt0(a) && S.urls[a.storage_path] ? `<img src="${esc(S.urls[a.storage_path])}" alt="">` : ''}${esc(a.file_name)}
         ${a.uploaded_by === S.me.id || can.admin() ? `<button type="button" class="chip-x" data-unatt="${a.id}" title="삭제">✕</button>` : ''}</span>`).join('')
-        : '<span class="muted small">첨부된 파일이 없습니다.</span>';
-      if (state.removeAtt.size) ex.insertAdjacentHTML('beforeend', `<span class="muted small">삭제 ${state.removeAtt.size}건은 저장 시 반영됩니다.</span>`);
-    }
+        : `<span class="muted small">첨부된 ${ex === imgBox ? '이미지가' : '파일이'} 없습니다.</span>`;
+      if (removed) ex.insertAdjacentHTML('beforeend', `<span class="muted small">삭제 ${removed}건은 저장 시 반영됩니다.</span>`);
+    });
   }
   body.addEventListener('change', (e) => {
     const inp = e.target.closest('[data-pick]');
@@ -969,6 +977,8 @@ export function openRequestForm(kind, opts = {}) {
           const rest = files.filter((x) => !toProduct.includes(x));
           if (rest.length) await uploadFiles(kind, edit.id, 'reference', rest);
         }
+        // 직접 입력 제품의 이미지 (v1.84)
+        if (kind === 'design' && state.manual && state.files.prodimg.length) await uploadFiles(kind, edit.id, 'product_image', state.files.prodimg);
         await Promise.all([table, 'attachments'].map(loadTable));
         toast('수정했습니다.');
         form.classList.remove('dirty');
@@ -1007,8 +1017,8 @@ export function openRequestForm(kind, opts = {}) {
       const up = (...a) => uploadFiles(...a).catch((e) => { upErr.push(e.message); });
       if (kind === 'package' && pid && files.some(isImg)) await up('product', pid, 'product_image', files.filter(isImg));
       for (const c of created) if (reqFiles.length) await up(kind, c.id, 'reference', reqFiles);
-      // 촬영 요청: 촬영 제품 이미지 추가 업로드
-      if (kind === 'shoot' && state.files.prodimg.length) for (const c of created) await up(kind, c.id, 'product_image', state.files.prodimg);
+      // 촬영 요청: 촬영 제품 이미지 추가 업로드 · 디자인 요청: 직접 입력 제품의 이미지 (v1.84)
+      if ((kind === 'shoot' || (kind === 'design' && state.manual)) && state.files.prodimg.length) for (const c of created) await up(kind, c.id, 'product_image', state.files.prodimg);
       // 촬영 요청: 물류/발주팀 이미지를 다시 올리지 않고 같은 파일로 연결
       if (linkIds.length) {
         const src = S.data.attachments.filter((a) => linkIds.includes(a.id));

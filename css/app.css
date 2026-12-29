@@ -720,6 +720,16 @@ select.ss-native { display: none !important; }
 .spec-val.care-val { white-space: normal; line-height: 1.5; }
 .spec-form .variant-view + .variant-view { margin-top: 12px; }
 .spec-form .variant-view > b { display: block; margin-bottom: 6px; font-size: 13px; }
+/* v1.84 직접 입력 제품의 이미지 */
+.mimg-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.mimg-box .file-list { margin: 0; }
+.mimg-box .file-list:empty { display: none; }
+.mimg-box .file-chip { border-radius: 12px; padding: 6px 10px 6px 6px; background: var(--surface); border: 1px solid var(--line); }
+.mimg-box .file-chip img { width: 64px; height: 64px; border-radius: 8px; }
+.mimg-box .dropzone { background: var(--surface); }
+.product-card .att-block { margin: 10px 0 14px; }
+.product-card .att-block .sub-head { margin-top: 0; }
+.product-card .att img { width: 100%; height: auto; border-radius: 0; }
 /* v1.83 옵션별 스펙: 입력 칸 · 옵션마다 다른 항목 표시 */
 .mopt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 10px; }
 .manual-prod .variant-card { background: var(--surface); }

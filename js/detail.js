@@ -1,10 +1,10 @@
-import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612291532';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612291532';
-import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612291532';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612291532';
-import { openRequestForm, openProductForm } from './forms.js?v=202612291532';
-import { launchSummary, progCell, histText } from './views.js?v=202612291532';
+import { S, can, byUploaded, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612291659';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612291659';
+import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612291659';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612291659';
+import { openRequestForm, openProductForm } from './forms.js?v=202612291659';
+import { launchSummary, progCell, histText } from './views.js?v=202612291659';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -233,11 +233,12 @@ async function downloadAll(button, items, zipName) {
   }
 }
 
-export function attachmentBlock(entity, id, kinds, { title, uploadKind, empty = '첨부된 파일이 없습니다.' }) {
+export function attachmentBlock(entity, id, kinds, { title, uploadKind, empty = '첨부된 파일이 없습니다.', add = '파일 추가', accept = '' }) {
   const list = attachmentsOf(entity, id).filter((a) => kinds.includes(a.kind));
+  if (entity === 'design' && kinds.join() === 'product_image') list.sort(byUploaded);
   const canUp = uploadKind && can.attach(entity, uploadKind);
   return `<div class="att-block" data-att="${entity}:${id}:${uploadKind || ''}">
-    <div class="sub-head"><h4>${title}</h4><div class="sub-actions">${list.length > 1 ? `<button type="button" class="btn btn-sm" data-dl-all="${esc(title)}">전체 받기 (${list.length})</button>` : ''}${canUp ? `<label class="btn btn-sm">파일 추가<input type="file" multiple hidden data-upload></label>` : ''}</div></div>
+    <div class="sub-head"><h4>${title}</h4><div class="sub-actions">${list.length > 1 ? `<button type="button" class="btn btn-sm" data-dl-all="${esc(title)}">전체 받기 (${list.length})</button>` : ''}${canUp ? `<label class="btn btn-sm">${add}<input type="file" multiple hidden ${accept ? `accept="${accept}"` : ''} data-upload></label>` : ''}</div></div>
     ${list.length ? `<div class="att-grid" data-gallery>${list.map((a) => `
       <div class="att">
         ${isImage(a) && S.urls[a.storage_path] ? zoomImg(a) : `<div class="att-file">${esc((a.file_name.split('.').pop() || '').toUpperCase())}</div>`}
@@ -499,11 +500,13 @@ export function bindCare(root) {
 }
 
 // 디자인 작업 요청 「직접 입력」 제품 (v1.67)
-export function manualProductCard(mp, care = careView(mp.care_guide)) {
+// images: 요청서에 붙인 제품 이미지 묶음 (v1.84)
+export function manualProductCard(mp, care = careView(mp.care_guide), images = '') {
   const names = [['온라인명(한글)', mp.online_name], ['온라인명(영문)', mp.online_name_en], ['유통명(한글)', mp.retail_name], ['유통명(영문)', mp.retail_name_en]];
   const box = ([l, v]) => `<div class="spec-box"><span>${esc(l)}</span><div class="spec-val" title="${esc(v || '')}">${v ? esc(v) : '<span class="muted">-</span>'}</div></div>`;
   return `<div class="product-card spec-form"><div class="grow">
     <div class="muted small">등록되지 않은 제품 (직접 입력)</div>
+    ${images}
     <div class="spec-boxes name-boxes">${names.map(box).join('')}</div>
     <div class="spec-boxes">${box(['카테고리', mp.category])}</div>
     ${mp.category || mp.spec_notes ? `<div style="margin-top:10px">${specFields({ category: mp.category, specs: mp.specs || {}, spec_notes: mp.spec_notes })}</div>` : ''}
@@ -609,6 +612,7 @@ function renderRequest(panel, kind, id) {
   const urlCol = kind === 'design' ? ['figma_url', 'Figma 작업 URL'] : null;
   const showResult = kind !== 'package';
   const linkedDesigns = kind === 'shoot' ? requests('design').filter((d) => d.shoot_request_id === id) : [];
+  const manualCard = kind === 'design' && !p && !!r.manual_product;
   // 케어 가이드 (v1.82): 요청 부서는 이 화면에서 바로 적고 저장, 디자인팀은 보기만. 예전 양식 요청에는 없음
   const careKeep = panel._care;
   panel._care = null;
@@ -635,7 +639,7 @@ function renderRequest(panel, kind, id) {
     ${r.cancelled ? `<div class="notice">취소된 요청입니다.${r.cancel_reason ? ` 사유: ${esc(r.cancel_reason)}` : ''}</div>` : ''}
 
     <section class="section">${kind === 'design' && p ? `${designProductView(p, r.manual_product, care)}<button class="btn-link" style="margin-top:8px" data-open-product="${p.id}">제품 상세 · 연관 업무 보기 →</button>`
-      : kind === 'design' && r.manual_product ? manualProductCard(r.manual_product, care)
+      : manualCard ? manualProductCard(r.manual_product, care, attachmentBlock(kind, id, ['product_image'], { title: '제품 이미지', uploadKind: editable ? 'product_image' : null, empty: '첨부된 제품 이미지가 없습니다.', add: '이미지 추가', accept: 'image/*' }))
       : p || kind !== 'shoot' ? productCard(p, { specs: true }) : '<div class="product-card muted">등록되지 않은 제품 (직접 입력)</div>'}</section>
     ${kind === 'design' && Array.isArray(r.core_points) && r.core_points.length ? `<section class="section"><h3>마케팅 소구 포인트(3-CORE)</h3>${coreTable(r.core_points)}</section>` : ''}
 
@@ -647,7 +651,7 @@ function renderRequest(panel, kind, id) {
         ...reqRows,
       ])}
       ${kind === 'shoot' ? attachmentBlock(kind, id, ['product_image'], { title: '촬영 제품 이미지', uploadKind: editable ? 'product_image' : null, empty: '첨부된 촬영 제품 이미지가 없습니다.' }) : ''}
-      ${attachmentBlock(kind, id, ['reference', 'file'], { title: kind === 'shoot' ? '참고(레퍼런스) 이미지 · 첨부파일' : '참고 이미지 · 첨부파일', uploadKind: editable ? 'reference' : null })}
+      ${attachmentBlock(kind, id, kind === 'design' && !manualCard ? ['reference', 'file', 'product_image'] : ['reference', 'file'], { title: kind === 'shoot' ? '참고(레퍼런스) 이미지 · 첨부파일' : '참고 이미지 · 첨부파일', uploadKind: editable ? 'reference' : null })}
     </section>
 
     <section class="section work">

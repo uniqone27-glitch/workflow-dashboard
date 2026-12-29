@@ -1,6 +1,6 @@
 // 공유 상태, 조회 헬퍼, 권한 판별
-import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, mayHaveThumb, thumbPathOf } from './constants.js?v=202612291532';
-import { today, addDays } from './ui.js?v=202612291532';
+import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, mayHaveThumb, thumbPathOf } from './constants.js?v=202612291659';
+import { today, addDays } from './ui.js?v=202612291659';
 
 export const S = {
   db: null,
@@ -129,12 +129,12 @@ function shootImage(id) {
     .filter((a) => a.entity_type === 'shoot' && a.entity_id === id && isImgAtt(a))
     .sort((a, b) => rank(a) - rank(b) || (a.created_at > b.created_at ? 1 : -1))[0];
 }
+// 디자인 요청 「직접 입력」 제품의 이미지: 올린 순서대로, 첫 장이 목록 사진 (v1.84)
+export const byUploaded = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
+const designImage = (id) => attachmentsOf('design', id).filter((a) => a.kind === 'product_image' && isImgAtt(a)).sort(byUploaded)[0];
 export function requestThumb(r) {
-  if (r?._kind === 'shoot') {
-    const a = shootImage(r.id);
-    if (a && S.urls[a.storage_path]) return S.urls[a.storage_path];
-  }
-  return r?.product_id ? productThumb(r.product_id) : null;
+  const a = requestThumbAtt(r);
+  return (a && S.urls[a.storage_path]) || null;
 }
 // 목록 썸네일 첨부파일 (클릭 시 확대용)
 export function requestThumbAtt(r) {
@@ -142,6 +142,7 @@ export function requestThumbAtt(r) {
     const a = shootImage(r.id);
     if (a && S.urls[a.storage_path]) return a;
   }
+  if (r?._kind === 'design' && !r.product_id) return designImage(r.id) || null;
   return r?.product_id ? productImages(r.product_id)[0] : null;
 }
 export const productThumbAtt = (pid) => (pid ? productImages(pid)[0] : null);
