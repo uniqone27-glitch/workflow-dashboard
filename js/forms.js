@@ -1,9 +1,9 @@
-import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612281559';
+import { S, can, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612291532';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612281559';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612281559';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612281559';
-import { draftView, draftTitle, draftSub } from './draftview.js?v=202612281559';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612291532';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612291532';
+import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612291532';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612291532';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -215,12 +215,30 @@ export const mpName = (mp) => (mp && (mp.retail_name || mp.online_name || mp.ret
 function manualProductBlock(mp = {}) {
   const sp = mp.specs || {};
   const list = CATEGORY_SPECS[mp.category] || [];
-  const inp = (s) => {
-    const v = sp[s.key] || '';
+  const multi = sp.option_mode === 'multi';
+  const inp = (s, o) => {
+    const v = o[s.key] || '';
     if (s.options) return `<select class="input" data-mspec="${s.key}">${options(s.options, v, { empty: '선택' })}</select>`;
     if (s.type === 'textarea' || s.wide) return `<textarea class="input" rows="2" data-mspec="${s.key}">${esc(v)}</textarea>`;
     return `<input class="input" data-mspec="${s.key}" value="${esc(v)}">`;
   };
+  // same: 두 번째 옵션부터 「앞 옵션과 동일」인 항목 (null 이면 선택 없음)
+  const grid = (o, same = null) => `<div class="spec-boxes">${list.map((s) => {
+    const on = same?.has(s.key);
+    return `<label class="spec-box${s.wide || s.type === 'textarea' ? ' wide' : ''}${on ? ' is-same' : ''}"${same ? ` data-msame="${s.key}"` : ''}><span>${esc(s.label)}</span>${inp(s, o)}
+      ${same ? `<button type="button" class="same-back" data-mback title="앞 옵션과 같게 되돌리기" aria-label="${esc(s.label)} 앞 옵션과 같게 되돌리기">↺ 앞과 같게</button>` : ''}</label>`;
+  }).join('')}</div>`;
+  const vars = multi ? followVariants(sp.variants) : [];
+  // 옵션별 스펙 (v1.83)
+  const specArea = !list.length ? '' : `
+      <div class="mopt-head"><div class="seg-ctl"><button type="button" data-mopt="single" class="${multi ? '' : 'on'}">단일 옵션</button>
+        <button type="button" data-mopt="multi" class="${multi ? 'on' : ''}">다중 옵션</button></div>
+        <small class="muted">${multi ? '두 번째 옵션부터는 앞 옵션 값이 흐린 글씨로 들어옵니다. 다른 항목만 눌러서 고쳐 주세요.' : '사이즈나 색상이 여러 개면 「다중 옵션」을 눌러 옵션별로 적어 주세요.'}</small></div>
+      ${multi ? `${vars.map((v, n) => `<div class="variant-card" data-mvariant>
+        <div class="variant-head"><b>옵션 ${n + 1}</b><input class="input" data-mvname value="${esc(v.name || '')}" placeholder="옵션명 (예: 화이트 1200)" aria-label="옵션 ${n + 1} 이름">
+          ${vars.length > 1 ? `<button type="button" class="icon-btn" data-mvrm="${n}" title="옵션 삭제" aria-label="옵션 ${n + 1} 삭제">✕</button>` : ''}</div>
+        ${grid(v, n ? new Set(v._same || []) : null)}</div>`).join('')}
+      <button type="button" class="btn btn-sm" data-mvadd>+ 옵션 추가</button>` : grid(sp)}`;
   return `
     <div class="product-info spec-form manual-prod"><div class="grow">
       <div class="spec-boxes name-boxes">
@@ -229,22 +247,73 @@ function manualProductBlock(mp = {}) {
       <div class="spec-boxes">
         <label class="spec-box"><span>카테고리 <small class="muted">고르면 스펙 칸이 나옵니다</small></span><select class="input" data-mp="category">${options(categoryList(mp.category), mp.category || '', { empty: '선택' })}</select></label>
       </div>
-      ${list.length ? `<div class="spec-boxes">${list.map((s) => `<label class="spec-box${s.wide || s.type === 'textarea' ? ' wide' : ''}"><span>${esc(s.label)}</span>${inp(s)}</label>`).join('')}</div>` : ''}
+      ${specArea}
       <div class="spec-boxes"><label class="spec-box wide"><span>특이사항</span><textarea class="input" rows="2" data-mp="spec_notes">${esc(mp.spec_notes || '')}</textarea></label></div>
       ${careEditor(mp.care_guide)}
       <p class="muted small">등록되지 않은 제품입니다. 온라인명·유통명 중 하나 이상과 아는 스펙을 적어 주세요.</p>
     </div></div>`;
 }
+// 직접 입력 제품의 옵션별 스펙 (v1.83). 저장 모양은 등록 제품과 같음: specs = { option_mode: 'multi', variants: [{ name, 항목: 값, _same: [항목] }] }
+const mpKeys = (mp) => (CATEGORY_SPECS[mp?.category] || []).map((s) => s.key);
+// 「앞 옵션과 동일」 항목을 바로 앞 옵션 값으로 채움 (첫 옵션은 가진 값 그대로)
+function followVariants(variants) {
+  const out = [];
+  (variants || []).forEach((v, n) => {
+    const r = { ...v };
+    if (n) (v._same || []).forEach((k) => { r[k] = out[n - 1][k] ?? ''; });
+    else delete r._same;
+    out.push(r);
+  });
+  return out;
+}
+// 단일 ↔ 다중: 단일 값과 옵션 1은 같은 값이고, 나머지 옵션은 되돌릴 수 있게 남겨 둠
+function switchOptionMode(mp, mode) {
+  const sp = mp.specs || {};
+  const keys = mpKeys(mp);
+  const vs = followVariants(sp.variants);
+  const vals = (o = {}) => Object.fromEntries(keys.map((k) => [k, o[k] || '']));
+  if (mode === 'single') return { ...mp, specs: { ...sp, ...vals(vs[0]), variants: vs, option_mode: 'single' } };
+  const first = { name: '', ...vs[0], ...vals(sp) };
+  return { ...mp, specs: { ...sp, option_mode: 'multi', variants: [first, ...(vs.length > 1 ? vs.slice(1) : [{ _same: keys }])] } };
+}
+// 카테고리가 바뀌어 새로 생긴 항목은 두 번째 옵션부터 「앞 옵션과 동일」로 시작
+function followNewKeys(mp, prevKeys) {
+  const vs = mp.specs?.variants;
+  if (!vs?.length) return mp;
+  const added = mpKeys(mp).filter((k) => !prevKeys.includes(k));
+  return { ...mp, specs: { ...mp.specs, variants: vs.map((v, n) => (n ? { ...v, _same: [...new Set([...(v._same || []), ...added.filter((k) => !(k in v))])] } : v)) } };
+}
 function readManualProduct(root, prev = {}) {
   const mp = { ...prev, specs: { ...(prev.specs || {}) } };
   $$('[data-mp]', root).forEach((i) => { mp[i.dataset.mp] = i.value.trim(); });
-  $$('[data-mspec]', root).forEach((i) => { mp.specs[i.dataset.mspec] = i.value.trim(); });
+  const cards = $$('[data-mvariant]', root);
+  if (cards.length) {
+    mp.specs.variants = cards.map((card, n) => {
+      const v = { ...(prev.specs?.variants?.[n] || {}), name: $('[data-mvname]', card).value.trim() };
+      $$('[data-mspec]', card).forEach((i) => { v[i.dataset.mspec] = i.value.trim(); });
+      // 지금 화면에 없는(다른 카테고리) 항목의 표시는 남겨 둠
+      const shown = $$('[data-msame]', card).map((b) => b.dataset.msame);
+      v._same = [...(v._same || []).filter((k) => !shown.includes(k)), ...$$('.is-same[data-msame]', card).map((b) => b.dataset.msame)];
+      return v;
+    });
+  } else $$('[data-mspec]', root).forEach((i) => { mp.specs[i.dataset.mspec] = i.value.trim(); });
   if ($('[data-care]', root)) mp.care_guide = readCare(root);
   return mp;
 }
 function cleanManualProduct(mp = {}) {
-  const list = (CATEGORY_SPECS[mp.category] || []).map((s) => s.key);
-  const specs = Object.fromEntries(Object.entries(mp.specs || {}).filter(([k, v]) => list.includes(k) && v));
+  const list = mpKeys(mp);
+  const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => list.includes(k) && v));
+  let specs = pick(mp.specs);
+  if (list.length && mp.specs?.option_mode === 'multi') {
+    // 이름이 없고 앞 옵션과 모두 같은(또는 빈) 옵션은 저장하지 않음
+    const variants = followVariants(mp.specs.variants).map((v, n) => {
+      const same = n ? (v._same || []).filter((k) => list.includes(k)) : [];
+      const own = v.name || (n ? same.length < list.length : Object.keys(pick(v)).length);
+      return own ? { ...(v.name ? { name: v.name } : {}), ...pick(v), ...(same.length ? { _same: same } : {}) } : null;
+    }).filter(Boolean);
+    if (variants.length) delete variants[0]._same;
+    specs = variants.length ? { option_mode: 'multi', variants } : {};
+  }
   const care = (mp.care_guide || []).filter(Boolean);
   const out = Object.fromEntries(Object.entries({ ...mp, care_guide: care.length ? care : null }).filter(([k, v]) => k !== 'specs' && v));
   if (Object.keys(specs).length) out.specs = specs;
@@ -587,6 +656,65 @@ export function openRequestForm(kind, opts = {}) {
     if (kind === 'design' && $('.core-table', body)) state.req.core_points = readCore(body);
   };
 
+  // 직접 입력 제품 칸 (v1.67, 옵션별 스펙 v1.83): 옵션을 바꿀 때는 이 묶음만 다시 그림
+  const bindManualProduct = () => {
+    const box = $('.manual-prod', body);
+    if (!box) return;
+    const redraw = (focusSel) => {
+      box.outerHTML = manualProductBlock(state.mp);
+      const next = $('.manual-prod', body);
+      bindCare(next);
+      bindManualProduct();
+      if (focusSel) $$(focusSel, next).pop()?.focus();
+      next.dispatchEvent(new Event('input', { bubbles: true }));   // 고친 내용이 있다고 창에 알림
+    };
+    const setVariants = (fn) => { state.mp = { ...state.mp, specs: { ...state.mp.specs, variants: fn(followVariants(state.mp.specs.variants)) } }; };
+    $('[data-mp=category]', box).addEventListener('change', () => {
+      const prevKeys = mpKeys(state.mp);
+      snapshot();
+      state.mp = followNewKeys(state.mp, prevKeys);
+      draw();
+    });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.mopt) {
+        if (b.classList.contains('on')) return;
+        snapshot();
+        state.mp = switchOptionMode(state.mp, b.dataset.mopt);
+        redraw();
+      } else if (b.matches('[data-mvadd]')) {
+        snapshot();
+        setVariants((vs) => [...vs, { _same: mpKeys(state.mp) }]);
+        redraw('[data-mvname]');
+      } else if (b.dataset.mvrm !== undefined) {
+        snapshot();
+        setVariants((vs) => vs.filter((_, n) => n !== Number(b.dataset.mvrm)));
+        redraw();
+      } else if (b.matches('[data-mback]')) {
+        const cell = b.closest('[data-msame]');
+        cell.classList.add('is-same');
+        follow();
+        $('[data-mspec]', cell).focus();
+        cell.dispatchEvent(new Event('input', { bubbles: true }));   // 고친 내용이 있다고 창에 알림
+      }
+    });
+    // 흐린 칸(is-same)은 앞 옵션 값을 바로 따라가고, 칸을 고치면 그 항목만 따로 적힘
+    const follow = () => {
+      const cards = $$('[data-mvariant]', box);
+      cards.forEach((c, n) => $$('.is-same[data-msame]', c).forEach((cell) => {
+        $('[data-mspec]', cell).value = $(`[data-mspec="${cell.dataset.msame}"]`, cards[n - 1]).value;
+      }));
+    };
+    const edited = (e) => {
+      if (!e.target.matches('[data-mvariant] [data-mspec]')) return;
+      e.target.closest('[data-msame]')?.classList.remove('is-same');
+      follow();
+    };
+    box.addEventListener('input', edited);
+    box.addEventListener('change', edited);
+  };
+
   const draw = () => {
     if (kind === 'design') state.req.product_id = state.productId;
     if (kind === 'shoot') { state.req.product_id = state.productId; state.req._manual = !!state.manual; }
@@ -661,7 +789,7 @@ export function openRequestForm(kind, opts = {}) {
       }
       draw();
     });
-    $('[data-mp=category]', body)?.addEventListener('change', () => { snapshot(); draw(); });
+    bindManualProduct();
     $('.pick [name=brand_id]', body)?.addEventListener('change', () => {
       snapshot();
       if (state.productId && String(product(state.productId)?.brand_id) !== String(state.req.brand_id)) state.productId = null;

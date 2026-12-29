@@ -720,3 +720,14 @@ select.ss-native { display: none !important; }
 .spec-val.care-val { white-space: normal; line-height: 1.5; }
 .spec-form .variant-view + .variant-view { margin-top: 12px; }
 .spec-form .variant-view > b { display: block; margin-bottom: 6px; font-size: 13px; }
+/* v1.83 옵션별 스펙: 입력 칸 · 옵션마다 다른 항목 표시 */
+.mopt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 10px; }
+.manual-prod .variant-card { background: var(--surface); }
+.manual-prod [data-mvadd] { margin-bottom: 10px; }
+.manual-prod [data-msame] { position: relative; }
+.manual-prod .is-same .input:not(:focus) { background: var(--surface-2); border-style: dashed; color: var(--text-3); }
+.same-back { position: absolute; top: 0; right: 0; border: 0; background: var(--surface); padding: 0 0 0 6px; font: 500 11px/18px var(--font); color: var(--accent); cursor: pointer; }
+.is-same .same-back { display: none; }
+.spec-form .variant-view { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--surface); }
+.differs-note { margin: 0 0 8px; font-size: 12px; color: var(--text-2); }
+.spec-box.differs .spec-val { background: #eaf3fe; border-color: #b9d6f8; font-weight: 600; }

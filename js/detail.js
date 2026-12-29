@@ -1,10 +1,10 @@
 import { S, can, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612281559';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612281559';
-import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612281559';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612281559';
-import { openRequestForm, openProductForm } from './forms.js?v=202612281559';
-import { launchSummary, progCell, histText } from './views.js?v=202612281559';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612291532';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612291532';
+import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612291532';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612291532';
+import { openRequestForm, openProductForm } from './forms.js?v=202612291532';
+import { launchSummary, progCell, histText } from './views.js?v=202612291532';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -169,16 +169,19 @@ export function specFields(p) {
   const has = (o, s) => o[s.key] != null && String(o[s.key]).trim() !== '';
   // 카테고리 항목은 모두 칸으로, 예전 공통 항목은 값이 있을 때만
   const listFor = (o) => [...cat, ...COMMON_SPECS.filter((s) => !cat.some((c) => c.key === s.key) && has(o, s))];
-  const box = (label, val, wide) => `<div class="spec-box${wide ? ' wide' : ''}"><span>${esc(label)}</span><div class="spec-val" title="${esc(val || '')}">${val ? esc(val) : '<span class="muted">-</span>'}</div></div>`;
-  const grid = (o) => `<div class="spec-boxes">${listFor(o).map((s) => box(s.label, has(o, s) ? String(o[s.key]) : '', s.wide || s.type === 'textarea')).join('')}</div>`;
+  const box = (label, val, cls = '') => `<div class="spec-box${cls}"><span>${esc(label)}</span><div class="spec-val" title="${esc(val || '')}">${val ? esc(val) : '<span class="muted">-</span>'}</div></div>`;
+  const vars = sp.option_mode === 'multi' ? sp.variants || [] : [];
+  // 옵션마다 값이 다른 항목은 색으로 구분 (v1.83)
+  const differs = (s) => new Set(vars.map((v) => String(v[s.key] ?? '').trim())).size > 1;
+  const grid = (o) => `<div class="spec-boxes">${listFor(o).map((s) => box(s.label, has(o, s) ? String(o[s.key]) : '', `${s.wide || s.type === 'textarea' ? ' wide' : ''}${differs(s) ? ' differs' : ''}`)).join('')}</div>`;
   const body = sp.option_mode === 'multi'
-    ? (sp.variants || []).map((v, i) => `<div class="variant-view"><b>${esc(v.name || `옵션 ${i + 1}`)}</b>${grid(v)}</div>`).join('')
+    ? `${vars.length > 1 ? '<p class="differs-note">색이 있는 칸은 옵션마다 다른 항목입니다.</p>' : ''}${vars.map((v, i) => `<div class="variant-view"><b>옵션 ${i + 1}${v.name ? ` · ${esc(v.name)}` : ''}</b>${grid(v)}</div>`).join('')}`
     : grid(sp);
   const opts = (p.options || []).map(optionLabel).filter(Boolean);
   const extra = [
-    opts.length ? box('옵션', opts.join(' · '), true) : '',
-    p.spec_changes?.length ? box('변경사항', p.spec_changes.map((c) => `${c.field}: ${c.before} → ${c.after}`).join(' · '), true) : '',
-    p.spec_notes ? box('특이사항', p.spec_notes, true) : '',
+    opts.length ? box('옵션', opts.join(' · '), ' wide') : '',
+    p.spec_changes?.length ? box('변경사항', p.spec_changes.map((c) => `${c.field}: ${c.before} → ${c.after}`).join(' · '), ' wide') : '',
+    p.spec_notes ? box('특이사항', p.spec_notes, ' wide') : '',
   ].join('');
   return `${body}${extra ? `<div class="spec-boxes">${extra}</div>` : ''}`;
 }
@@ -426,6 +429,8 @@ function fmtVal(k, v) {
   if (k.endsWith('_id') && typeof v === 'string' && k !== 'product_id' && k !== 'shoot_request_id') return profileName(v);
   if (k === 'brand_id') return brandName(v);
   if (Array.isArray(v)) return v.map((x) => (typeof x === 'object' ? Object.values(x).filter(Boolean).join('/') : x)).join(', ') || '(없음)';
+  // 옵션별 스펙 (v1.83): 옵션 1(이름) 항목: 값 …
+  if (v.option_mode === 'multi') return (v.variants || []).map(({ name, _same, ...o }, i) => `[옵션 ${i + 1}${name ? ` ${name}` : ''}] ${fmtVal('specs', o)}`).join(' ');
   if (typeof v === 'object') return Object.entries(v).filter(([, x]) => x).map(([a, b]) => `${specLabel(a)}: ${Array.isArray(b) ? b.map((x, i) => `${i + 1}. ${x}`).join(' ') : typeof b === 'object' ? fmtVal(a, b) : b}`).join(', ');
   if (typeof v === 'boolean') return v ? '예' : '아니오';
   return String(v);
