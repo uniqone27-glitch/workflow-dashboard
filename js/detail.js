@@ -1,10 +1,10 @@
 import { S, can, byUploaded, findRequest, product, pname, productImages, attachmentsOf, profileName, assigneesOf, assigneeNames, shootRetailName, shootOnlineName, shootColors, requestDept, brandName, launchOf, designers,
-  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612291659';
-import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612291659';
-import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612291659';
-import { makeZip, safeName, uniqueNames } from './zip.js?v=202612291659';
-import { openRequestForm, openProductForm } from './forms.js?v=202612291659';
-import { launchSummary, progCell, histText } from './views.js?v=202612291659';
+  requestTitle, requestType, requests, isOverdue, ensureUrls, loadTable, statusChoices, isDone } from './store.js?v=202612301423';
+import { KINDS, ROLES, STATUSES, DONE_STATUS, COMMON_SPECS, CATEGORY_SPECS, fieldLabel, usageOf, designLegacy, specLabel, OPTION_FIELDS, optionLabel, thumbPathOf, kindStatuses } from './constants.js?v=202612301423';
+import { $, $$, esc, today, fmtDate, fmtDateTime, timeAgo, linkify, bindUrlInputs, nl, statusPill, priorityTag, toast, errMsg, options, confirmBox, fileSize, readForm, keepUploadable, MAX_UPLOAD, MAX_UPLOAD_TEXT } from './ui.js?v=202612301423';
+import { makeZip, safeName, uniqueNames } from './zip.js?v=202612301423';
+import { openRequestForm, openProductForm } from './forms.js?v=202612301423';
+import { launchSummary, progCell, histText } from './views.js?v=202612301423';
 
 const panels = [];   // 열린 상세 패널 목록 (실시간 갱신 대상)
 
@@ -103,25 +103,32 @@ async function makeThumb(file) {
   } catch { return null; }
 }
 
+// 파일 하나를 저장소에 올리고 경로를 돌려줌
+export async function storeFile(prefix, file) {
+  const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+  const path = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  await S.db.upload(path, file);
+  // 미리보기 사진: 실패해도 원본 업로드는 그대로 (화면은 원본을 씀)
+  const th = await makeThumb(file);
+  if (th) await S.db.upload(thumbPathOf(path), new File([th], 'thumb.jpg', { type: 'image/jpeg' })).catch(() => {});
+  return path;
+}
 // 한 파일이 실패해도 나머지는 계속 올리고, 실패한 파일은 끝에 모아서 알려 줌
+// files: 새로 고른 파일, 또는 이미 저장소에 있는 파일 { path, name, type, size } (임시저장·촬영 요청에서 가져온 것, v1.85) — 다시 올리지 않고 연결만 함
 export async function uploadFiles(entity, entityId, kind, files) {
   const out = [];
   const failed = [];
   for (const file of files) {
     if (file.size > MAX_UPLOAD) { failed.push(`${file.name} (${MAX_UPLOAD_TEXT} 초과)`); continue; }
-    const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
-    const path = `${entity}/${entityId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    try {
-      await S.db.upload(path, file);
-    } catch (e) { failed.push(`${file.name} (${errMsg(e)})`); continue; }
-    // 미리보기 사진: 실패해도 원본 업로드는 그대로 (화면은 원본을 씀)
-    const th = await makeThumb(file);
-    if (th) await S.db.upload(thumbPathOf(path), new File([th], 'thumb.jpg', { type: 'image/jpeg' })).catch(() => {});
+    let path = file.path;
+    if (!path) {
+      try { path = await storeFile(`${entity}/${entityId}`, file); } catch (e) { failed.push(`${file.name} (${errMsg(e)})`); continue; }
+    }
     try {
       const [row] = await S.db.insert('attachments', { entity_type: entity, entity_id: entityId, kind, storage_path: path, file_name: file.name, mime_type: file.type, size_bytes: file.size });
       out.push(row);
     } catch (e) {
-      await S.db.removeFile(path).catch(() => {});
+      if (!file.path) await S.db.removeFile(path).catch(() => {});
       failed.push(`${file.name} (${errMsg(e)})`);
     }
   }

@@ -1,6 +1,6 @@
 // 공유 상태, 조회 헬퍼, 권한 판별
-import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, mayHaveThumb, thumbPathOf } from './constants.js?v=202612291659';
-import { today, addDays } from './ui.js?v=202612291659';
+import { KINDS, PRIORITY_RANK, CATEGORIES, ROLES as ROLES_LABEL, STATUSES, REQUESTER_STATUSES, WORKER_STATUSES, DONE_STATUS, kindStatuses, mayHaveThumb, thumbPathOf } from './constants.js?v=202612301423';
+import { today, addDays } from './ui.js?v=202612301423';
 
 export const S = {
   db: null,
@@ -128,6 +128,23 @@ function shootImage(id) {
   return S.data.attachments
     .filter((a) => a.entity_type === 'shoot' && a.entity_id === id && isImgAtt(a))
     .sort((a, b) => rank(a) - rank(b) || (a.created_at > b.created_at ? 1 : -1))[0];
+}
+// 04 촬영 요청에서 「직접 입력」으로 등록해 07 제품 목록에 없는 제품 (v1.85): 브랜드·이름이 같으면 최근 요청 하나만, 이미 등록된 제품이면 뺌
+export function shootOnlyProducts(keepId = null) {
+  const key = (b, n) => `${b}|${String(n || '').replace(/\s+/g, '').toLowerCase()}`;
+  const seen = new Set(S.data.products.map((p) => key(p.brand_id, p.retail_name)));
+  return [...S.data.shoot_requests].sort((a, b) => (a.id === keepId ? -1 : b.id === keepId ? 1 : a.created_at < b.created_at ? 1 : -1)).filter((r) => {
+    if (r.product_id || !r.product_retail_name || (r.cancelled && r.id !== keepId)) return false;
+    const k = key(r.product_brand_id, r.product_retail_name);
+    if (seen.has(k) && r.id !== keepId) return false;
+    seen.add(k);
+    return true;
+  });
+}
+// 그 촬영 요청의 제품 이미지 (없으면 목록에 나오는 대표 사진 한 장)
+export function shootProductImages(id) {
+  const list = attachmentsOf('shoot', id).filter((a) => a.kind === 'product_image' && isImgAtt(a)).sort(byUploaded);
+  return list.length ? list : [shootImage(id)].filter(Boolean);
 }
 // 디자인 요청 「직접 입력」 제품의 이미지: 올린 순서대로, 첫 장이 목록 사진 (v1.84)
 export const byUploaded = (a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);

@@ -1,9 +1,9 @@
-import { S, can, byUploaded, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf } from './store.js?v=202612291659';
+import { S, can, byUploaded, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf, shootOnlyProducts, shootProductImages } from './store.js?v=202612301423';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612291659';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612291659';
-import { openDetail, openProduct, uploadFiles, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612291659';
-import { draftView, draftTitle, draftSub } from './draftview.js?v=202612291659';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612301423';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612301423';
+import { openDetail, openProduct, uploadFiles, storeFile, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612301423';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612301423';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -172,7 +172,8 @@ function readProductSection(root) {
 }
 
 // ---------------------------------------------------------------- 제품 선택 / 자동 표시
-function productPicker(selected, { required = true, brandFilter = null, manual = false, flat = false } = {}) {
+// fromShoot: 04 촬영 요청에만 있는 제품도 함께 보여 줄 때 고른 촬영 요청 id (없으면 null, 안 보여 줄 때는 undefined) (v1.85)
+function productPicker(selected, { required = true, brandFilter = null, manual = false, flat = false, fromShoot } = {}) {
   // 이미 연결된 제품은 브랜드가 달라도 목록에 남김: 수정 저장할 때 연결이 끊기지 않게 (v1.81)
   const list = S.data.products.filter((p) => !brandFilter || String(p.brand_id) === String(brandFilter) || p.id === selected);
   const byBrand = {};
@@ -182,6 +183,8 @@ function productPicker(selected, { required = true, brandFilter = null, manual =
     ${flat ? list.map((p) => `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(pname(p))} · ${esc(p.category)} · ${esc(p.product_kind)}</option>`).join('')
       : Object.entries(byBrand).map(([b, ps]) => `<optgroup label="${esc(b)}">${ps.map((p) => `
       <option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${esc(pname(p))} · ${esc(p.category)} · ${esc(p.product_kind)}</option>`).join('')}</optgroup>`).join('')}
+    ${fromShoot === undefined ? '' : shootOnlyProducts(fromShoot).filter((r) => !brandFilter || String(r.product_brand_id) === String(brandFilter) || r.id === fromShoot)
+      .map((r) => `<option value="shoot:${r.id}" ${r.id === fromShoot ? 'selected' : ''}>${esc([r.product_retail_name, r.product_category, '촬영 요청'].filter(Boolean).join(' · '))}</option>`).join('')}
     ${manual ? `<option value="__manual" ${selected === '__manual' ? 'selected' : ''}>직접 입력</option>` : ''}
   </select>`;
 }
@@ -285,6 +288,21 @@ function followNewKeys(mp, prevKeys) {
   if (!vs?.length) return mp;
   const added = mpKeys(mp).filter((k) => !prevKeys.includes(k));
   return { ...mp, specs: { ...mp.specs, variants: vs.map((v, n) => (n ? { ...v, _same: [...new Set([...(v._same || []), ...added.filter((k) => !(k in v))])] } : v)) } };
+}
+// 04 촬영 요청에만 있는 제품을 고르면 그 요청의 이름·카테고리·컬러로 채움 (v1.85). 같은 제품을 적던 중이면 적은 값이 우선
+function manualFromShoot(r, cur = {}) {
+  const same = !cur.retail_name || cur.retail_name === r.product_retail_name;
+  const typed = same ? Object.fromEntries(Object.entries(cur).filter(([k, v]) => k !== 'specs' && v && v.length)) : {};
+  const mp = { retail_name: r.product_retail_name, online_name: r.product_online_name || '', category: r.product_category || '', ...typed };
+  const old = same && Object.keys(cleanManualProduct({ ...cur, category: mp.category }).specs || {}).length ? cur.specs : null;
+  if (old) return { ...mp, specs: old };
+  const colors = (r.shoot_colors || []).filter(Boolean);
+  const colorKey = mpKeys(mp).find((k) => /color$/.test(k));
+  if (!colors.length) return mp;
+  if (!colorKey) return { ...mp, spec_notes: mp.spec_notes || `컬러: ${colors.join(', ')}` };
+  if (colors.length === 1) return { ...mp, specs: { [colorKey]: colors[0] } };
+  const rest = mpKeys(mp).filter((k) => k !== colorKey);
+  return { ...mp, specs: { option_mode: 'multi', variants: colors.map((c, n) => ({ name: c, [colorKey]: c, ...(n ? { _same: rest } : {}) })) } };
 }
 function readManualProduct(root, prev = {}) {
   const mp = { ...prev, specs: { ...(prev.specs || {}) } };
@@ -538,7 +556,7 @@ function requestFields(kind, r, { create, multiType }) {
 
   // design
   const types = S.data.design_work_types.map((w) => w.name);
-  const shoots = requests('shoot').filter((x) => r.product_id && x.product_id === r.product_id && !x.cancelled);
+  const shoots = requests('shoot').filter((x) => (r.product_id && x.product_id === r.product_id && !x.cancelled) || (!r.product_id && r._fromShoot === x.id));
   // 기존 요청(새 양식 전 등록) 수정: 예전 양식 그대로
   if (!create && designLegacy(r)) return designFieldsLegacy(r, types, shoots, files, pr);
   const typeField = create ? `<div class="field wide"><span>작업 유형 <b class="req">*</b> <small class="muted">${MULTI_TYPE_HINT}</small></span>${checks('work_types', types, multiType || r.work_types || (r.work_type ? [r.work_type] : []))}
@@ -600,7 +618,13 @@ export function openRequestForm(kind, opts = {}) {
     newProduct: draftPayload.newProduct || {},
     req: draftPayload.req || { ...(edit || {}), product_id: opts.productId || edit?.product_id || null, shoot_request_id: opts.shootId || edit?.shoot_request_id || null },
   };
-  state.files = { req: [], pimg: [], prodimg: [] };
+  // 임시저장한 첨부파일 (v1.85): 저장소에 올려 둔 파일의 { path, name, type, size }
+  const df = draftPayload.files || {};
+  // 촬영 요청에서 가져온 이미지는 그사이 촬영 요청에서 지워졌으면 뺌
+  const alive = (f) => !f.from || S.data.attachments.some((a) => a.storage_path === f.path);
+  state.files = Object.fromEntries(['req', 'pimg', 'prodimg'].map((k) => [k, (df[k] || []).filter(alive)]));
+  state.dropped = new Set();   // 창에서 뺀 임시저장 파일: 다시 저장하거나 제출할 때 저장소에서도 지움
+  const storedPaths = () => Object.values(state.files).flat().map((x) => x.path).filter(Boolean);
   state.removeAtt = new Set();
   // 수정 화면: 이 요청의 기존 첨부 (패키지는 제품 이미지 포함)
   const existingAtts = () => (edit ? [...attachmentsOf(kind, edit.id), ...(kind === 'package' ? productImages(edit.product_id) : [])] : [])
@@ -609,6 +633,11 @@ export function openRequestForm(kind, opts = {}) {
     // 등록 제품도 온라인명을 적으면 manual_product 가 있으므로, 제품 연결이 없을 때만 「직접 입력」 (v1.81)
     state.manual = draftPayload.manual ?? (!!edit?.manual_product && !edit.product_id);
     state.mp = draftPayload.mp || edit?.manual_product || {};
+    // 04 촬영 요청에만 있는 제품을 고른 경우 (v1.85)
+    const shootId = edit ? edit.shoot_request_id : draftPayload.fromShoot;
+    const linked = state.manual && shootId && S.data.shoot_requests.find((x) => x.id === shootId && !x.product_id && x.product_retail_name);
+    state.fromShoot = linked && (!edit || linked.product_retail_name === state.mp.retail_name) ? linked.id : null;   // 지워졌거나 등록 제품이 됐으면 「직접 입력」으로
+    if (draftPayload.fromShoot && !linked && state.req.shoot_request_id === draftPayload.fromShoot) state.req.shoot_request_id = null;
   }
   if (kind === 'design' && create && !state.req.brand_id && state.productId) state.req.brand_id = product(state.productId)?.brand_id;
   if (kind === 'design' && create && !state.req.title && state.productId && opts.multiType) state.req.title = pname(product(state.productId));
@@ -648,7 +677,8 @@ export function openRequestForm(kind, opts = {}) {
     if (rf) state.req = { ...state.req, ...readForm(rf), ...readPkgState(rf) };
     const pSel = $('.pick [name=product_id]', body);
     if (pSel) {
-      state.manual = (kind === 'shoot' || kind === 'design') && pSel.value === '__manual';
+      state.fromShoot = pSel.value.startsWith('shoot:') ? pSel.value.slice(6) : null;
+      state.manual = (kind === 'shoot' || kind === 'design') && (pSel.value === '__manual' || !!state.fromShoot);
       state.productId = state.manual ? null : pSel.value || null;
     }
     $$('.prod-names [name]', body).forEach((i) => { state.req[i.name] = i.value.trim(); });
@@ -720,7 +750,7 @@ export function openRequestForm(kind, opts = {}) {
   };
 
   const draw = () => {
-    if (kind === 'design') state.req.product_id = state.productId;
+    if (kind === 'design') { state.req.product_id = state.productId; state.req._fromShoot = state.fromShoot; }
     if (kind === 'shoot') { state.req.product_id = state.productId; state.req._manual = !!state.manual; }
     let top = '';
     if (kind === 'package' && create) {
@@ -756,11 +786,11 @@ export function openRequestForm(kind, opts = {}) {
       const legacy = !!(edit && designLegacy(edit));
       // 새 양식: 제품 목록에 브랜드 묶음 이름 없음 + 「직접 입력」 (v1.67)
       const canManual = !legacy && (manualReady() || state.manual);
-      const picked = state.manual && canManual ? '__manual' : state.productId;
+      const picked = state.manual && canManual ? (state.fromShoot ? null : '__manual') : state.productId;
       top = `<fieldset class="pick"><legend>1. 브랜드·제품</legend><div class="form-grid">
         <label class="field"><span>브랜드 <b class="req">*</b></span><select class="input" name="brand_id" required>${options(brands.map((b) => [String(b.id), b.name]), String(state.req.brand_id ?? ''), { empty: '선택' })}</select></label>
-        <label class="field"><span>제품(선택사항)</span>${productPicker(picked, { required: false, brandFilter: state.req.brand_id, flat: !legacy, manual: canManual })}</label>
-        </div>${state.productId ? productInfo(state.productId, 'design', { compact: !legacy, mp: state.mp }) : picked === '__manual' ? manualProductBlock(state.mp, edit) : ''}</fieldset>`;
+        <label class="field"><span>제품(선택사항)</span>${productPicker(picked, { required: false, brandFilter: state.req.brand_id, flat: !legacy, manual: canManual, fromShoot: canManual ? state.fromShoot : undefined })}</label>
+        </div>${state.productId ? productInfo(state.productId, 'design', { compact: !legacy, mp: state.mp }) : state.manual && canManual ? manualProductBlock(state.mp, edit) : ''}</fieldset>`;
     }
     body.innerHTML = `${top}<div class="req-fields">${requestFields(kind, state.req, { create, multiType: create ? opts.multiType : null })}</div>`;
     opts.multiType = null;
@@ -768,8 +798,24 @@ export function openRequestForm(kind, opts = {}) {
     $$('[data-mode]', body).forEach((b) => b.addEventListener('click', () => { snapshot(); state.productMode = b.dataset.mode; draw(); }));
     $('.pick [name=product_id]', body)?.addEventListener('change', () => {
       const prevPid = state.productId;
+      const prevShoot = state.fromShoot;
       snapshot();
-      if (kind === 'design' && state.productId) { state.req.brand_id = product(state.productId)?.brand_id; state.mp = {}; }   // 제품이 바뀌면 그 제품 이름으로 다시 채움
+      if (kind === 'design' && prevShoot && prevShoot !== state.fromShoot) {
+        // 앞에서 고른 촬영 요청 제품의 이미지·연결은 뺌
+        state.files.prodimg = state.files.prodimg.filter((x) => x.from !== prevShoot);
+        if (state.req.shoot_request_id === prevShoot) state.req.shoot_request_id = null;
+        if (!state.productId) state.mp = {};
+      }
+      const sr = kind === 'design' && state.fromShoot && S.data.shoot_requests.find((x) => x.id === state.fromShoot);
+      if (sr) {
+        state.mp = manualFromShoot(sr, prevPid ? {} : state.mp);
+        if (sr.product_brand_id) state.req.brand_id = sr.product_brand_id;
+        state.req.shoot_request_id = sr.id;
+        const have = new Set([...storedPaths(), ...existingAtts().map((a) => a.storage_path)]);
+        state.files.prodimg.push(...shootProductImages(sr.id).filter((a) => !have.has(a.storage_path))
+          .map((a) => ({ path: a.storage_path, name: a.file_name, type: a.mime_type, size: a.size_bytes, from: sr.id })));
+        ensureUrls(storedPaths()).then(() => drawFiles());
+      } else if (kind === 'design' && state.productId) { state.req.brand_id = product(state.productId)?.brand_id; state.mp = {}; }   // 제품이 바뀌면 그 제품 이름으로 다시 채움
       else if (kind === 'design' && prevPid) state.mp = {};   // 등록 제품 → 직접 입력: 앞 제품 이름이 남지 않게
       if (kind === 'shoot') {
         // 제품이 바뀌면 물류/발주팀 이미지 선택만 초기화 (추가 업로드한 이미지는 유지)
@@ -797,6 +843,12 @@ export function openRequestForm(kind, opts = {}) {
     $('.pick [name=brand_id]', body)?.addEventListener('change', () => {
       snapshot();
       if (state.productId && String(product(state.productId)?.brand_id) !== String(state.req.brand_id)) state.productId = null;
+      const sr = state.fromShoot && S.data.shoot_requests.find((x) => x.id === state.fromShoot);
+      if (sr && String(sr.product_brand_id) !== String(state.req.brand_id)) {   // 다른 브랜드로 바꾸면 고른 제품은 풀림 (등록 제품과 같음)
+        state.files.prodimg = state.files.prodimg.filter((x) => x.from !== sr.id);
+        if (state.req.shoot_request_id === sr.id) state.req.shoot_request_id = null;
+        Object.assign(state, { fromShoot: null, manual: false, mp: {} });
+      }
       draw();
     });
     $$('[data-open-req]', body).forEach((b) => b.addEventListener('click', () => { const [k, id] = b.dataset.openReq.split(':'); openDetail(k, id); }));
@@ -851,7 +903,8 @@ export function openRequestForm(kind, opts = {}) {
   function drawFiles() {
     $$('[data-picked]', body).forEach((list) => {
       const arr = state.files[list.dataset.picked] || [];
-      list.innerHTML = arr.map((f, i) => `<span class="file-chip">${isImgFile(f) ? `<img src="${esc(f._url || (f._url = URL.createObjectURL(f)))}" alt="">` : ''}${esc(f.name)}
+      const src = (f) => (f.path ? S.urls[f.path] : f._url || (f._url = URL.createObjectURL(f)));
+      list.innerHTML = arr.map((f, i) => `<span class="file-chip">${isImgFile(f) && src(f) ? `<img src="${esc(src(f))}" alt="">` : ''}${esc(f.name)}
         <button type="button" class="chip-x" data-unpick="${list.dataset.picked}:${i}" title="선택 취소">✕</button></span>`).join('');
     });
     // 직접 입력 제품의 이미지(v1.84)는 제품 칸에, 나머지는 「참고 이미지 첨부」 칸에
@@ -877,27 +930,50 @@ export function openRequestForm(kind, opts = {}) {
   });
   body.addEventListener('click', (e) => {
     const un = e.target.closest('[data-unpick]');
-    if (un) { e.preventDefault(); const [k, i] = un.dataset.unpick.split(':'); state.files[k].splice(Number(i), 1); drawFiles(); return; }
+    if (un) { e.preventDefault(); const [k, i] = un.dataset.unpick.split(':'); const [x] = state.files[k].splice(Number(i), 1); if (x?.path) state.dropped.add(x.path); drawFiles(); form.classList.add('dirty'); return; }
     const ua = e.target.closest('[data-unatt]');
     if (ua) { e.preventDefault(); state.removeAtt.add(ua.dataset.unatt); drawFiles(); form.classList.add('dirty'); }
   });
   draw();
   if (edit) ensureUrls(existingAtts().filter(isImgAtt0).map((a) => a.storage_path)).then(drawFiles);
+  if (storedPaths().length) ensureUrls(storedPaths()).then(drawFiles);
   form.addEventListener('input', () => form.classList.add('dirty'));
 
   // 임시저장 (서버에 본인 전용으로 저장)
   $('[data-draft]', m.el)?.addEventListener('click', async () => {
-    snapshot();
-    const title = state.newProduct?.retail_name || state.newProduct?.online_name || (state.productId && pname(product(state.productId))) || state.req.title || (state.manual && mpName(state.mp)) || '(제목 없음)';
-    const payload = { productMode: state.productMode, productId: state.productId, manual: state.manual, newProduct: state.newProduct, req: state.req, mp: state.mp };
+    const btns = $$('[data-draft], button[type=submit]', m.el);
+    btns.forEach((b) => { b.disabled = true; });
     try {
+      // 새로 고른 파일은 저장소에 올려 두고 경로만 저장 (v1.85)
+      const failed = [];
+      const fresh = Object.values(state.files).flat().filter((f) => !f.path);
+      if (fresh.length) toast('첨부파일을 저장하는 중입니다…');
+      for (const f of fresh) {
+        const arr = Object.values(state.files).find((x) => x.includes(f));
+        if (!arr) continue;
+        try {
+          const path = await storeFile(`drafts/${S.me.id}`, f);
+          const at = arr.indexOf(f);
+          if (at < 0) state.dropped.add(path);   // 저장하는 사이에 뺀 파일
+          else arr[at] = { path, name: f.name, type: f.type, size: f.size };
+        } catch (e) { failed.push(`${f.name} (${errMsg(e)})`); }
+      }
+      await ensureUrls(storedPaths());
+      drawFiles();
+      snapshot();   // 파일을 올리는 동안 적은 글까지 저장
+      const title = state.newProduct?.retail_name || state.newProduct?.online_name || (state.productId && pname(product(state.productId))) || state.req.title || (state.manual && mpName(state.mp)) || '(제목 없음)';
+      const files = Object.fromEntries(Object.entries(state.files).map(([k, arr]) => [k, arr.filter((f) => f.path)]).filter(([, arr]) => arr.length));
+      const payload = { productMode: state.productMode, productId: state.productId, manual: state.manual, fromShoot: state.fromShoot, newProduct: state.newProduct, req: state.req, mp: state.mp, files };
       if (opts.draft) await S.db.update('drafts', { id: opts.draft.id }, { payload, title, updated_at: new Date().toISOString() });
       else opts.draft = (await S.db.insert('drafts', { kind, title, payload }))[0];
       await loadTable('drafts');
-      form.classList.remove('dirty');
-      toast('임시저장했습니다. 첨부파일은 임시저장되지 않으니 제출 전에 다시 선택하세요.');
+      const kept = new Set(storedPaths());
+      await removeDraftFiles([...state.dropped].filter((p) => !kept.has(p)));
+      state.dropped.clear();
+      if (failed.length) toast(`글은 임시저장했지만 파일 ${failed.length}개는 저장하지 못했습니다: ${failed.join(', ')}`, 'error');
+      else { form.classList.remove('dirty'); toast(storedPaths().length ? '첨부파일까지 임시저장했습니다.' : '임시저장했습니다.'); }
       S.hooks.rerender();
-    } catch (e) { toast(errMsg(e), 'error'); }
+    } catch (e) { toast(errMsg(e), 'error'); } finally { btns.forEach((b) => { b.disabled = false; }); }
   });
 
   form.addEventListener('submit', async (e) => {
@@ -1031,6 +1107,8 @@ export function openRequestForm(kind, opts = {}) {
         await S.db.update('launch_readiness', { product_id: pid }, { followup: '후속 진행' }).catch(() => {});
       }
       await Promise.all(['products', 'launch_readiness', table, 'drafts', 'attachments'].map(loadTable));
+      // 요청에 쓰지 않은 임시저장 파일 정리 (연결에 실패한 파일이 있거나 임시저장 글이 남아 있으면 그대로 둠)
+      if (opts.draft && !upErr.length && !draftsOf().some((d) => d.id === opts.draft.id)) await removeDraftFiles([...storedPaths(), ...state.dropped]);
       if (kind === 'shoot') await ensureUrls(S.data.attachments.filter((a) => a.entity_type === 'shoot' && created.some((c) => c.id === a.entity_id)).map((a) => a.storage_path));
       form.classList.remove('dirty');
       m.close();
@@ -1127,11 +1205,24 @@ export function openDraftList(kind) {
   $$('[data-open]', m.el).forEach((b) => b.addEventListener('click', () => resume(find(b.dataset.open))));
   $$('[data-view]', m.el).forEach((b) => b.addEventListener('click', () => openDraftView(find(b.dataset.view), resume)));
   $$('[data-del]', m.el).forEach((b) => b.addEventListener('click', async () => {
-    try { await S.db.remove('drafts', { id: b.dataset.del }); await loadTable('drafts'); m.close(); S.hooks.rerender(); } catch (e) { toast(errMsg(e), 'error'); }
+    try {
+      const paths = Object.values(find(b.dataset.del)?.payload?.files || {}).flat().map((f) => f.path);
+      await S.db.remove('drafts', { id: b.dataset.del });
+      await Promise.all(['drafts', 'attachments'].map(loadTable));
+      await removeDraftFiles(paths);
+      m.close();
+      S.hooks.rerender();
+    } catch (e) { toast(errMsg(e), 'error'); }
   }));
 }
+// 임시저장으로 올린 파일만 저장소에서 지움: 요청에 연결된 파일과 촬영 요청에서 가져온 파일은 지우지 않음 (v1.85)
+async function removeDraftFiles(paths) {
+  const used = new Set(S.data.attachments.map((a) => a.storage_path));
+  for (const p of new Set(paths)) if (p?.startsWith('drafts/') && !used.has(p)) await S.db.removeFile(p).catch(() => {});
+}
 // 미리보기 (v1.73): 읽기 전용. 닫으면 목록으로 돌아감
-function openDraftView(d, resume) {
+async function openDraftView(d, resume) {
+  await ensureUrls(Object.values(d.payload?.files || {}).flat().map((f) => f.path));
   const v = openModal(`
     <div class="modal-head"><div><div class="muted small">${esc(draftLabel(d.kind))} · 임시저장 미리보기</div><h2>${esc(draftTitle(d))}</h2></div><button class="icon-btn" data-close>✕</button></div>
     <div class="modal-body draft-view">${draftView(d)}</div>
