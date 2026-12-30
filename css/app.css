@@ -533,6 +533,9 @@ select.ss-native { display: none !important; }
 .ss-opt.ss-active { background: var(--accent-soft); }
 .ss-opt.ss-selected { color: var(--accent); font-weight: 600; }
 .ss-opt.ss-disabled { color: var(--text-3); cursor: default; }
+/* 여러 개 고르기 (v1.86) */
+.ss-check::before { content: ''; display: inline-block; width: 15px; height: 15px; margin-right: 8px; vertical-align: -2px; border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--surface); box-sizing: border-box; }
+.ss-check.ss-selected::before { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat; }
 .ss-group { padding: 8px 10px 3px; font-size: 11px; font-weight: 600; color: var(--text-3); }
 .ss-empty { padding: 12px 10px; font-size: 13px; color: var(--text-3); text-align: center; }
 

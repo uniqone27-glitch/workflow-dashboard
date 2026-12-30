@@ -84,6 +84,7 @@ export const COMMON_SPECS = [
 const YN = ['있음', '없음'];
 
 // 카테고리별 상세 사양 (카테고리 추가 시 여기에 항목을 정의)
+// many: 디자인 작업 요청 「직접 입력」에서 여러 개 고를 수 있음. 값은 「벽걸이, 스탠드」처럼 저장 (v1.86)
 const DIM = (dims = '가로 × 깊이 × 높이') => ({ key: 'dimension', label: `사이즈(mm) ${dims.replace(/\s*\(mm\)\s*$/, '')}` });
 const ETC = { key: 'etc_function', label: '기타 기능' };
 export const CATEGORY_SPECS = {
@@ -172,7 +173,7 @@ export const CATEGORY_SPECS = {
     { key: 'frame_material', label: '프레임 소재' },
     { key: 'shape', label: '거울 형태', options: ['사각', '라운드', '아치형', '비정형', '기타'] },
     DIM('가로 × 세로 × 두께 (mm)'),
-    { key: 'install', label: '설치 방식', options: ['벽걸이', '스탠드', '벽기대기', '탁상'] },
+    { key: 'install', label: '설치 방식', options: ['벽걸이', '스탠드', '벽기대기', '탁상'], many: true },
     { key: 'glass', label: '유리 사양 (비산방지 등)' },
     { key: 'light', label: 'LED 조명', options: YN },
     ETC,
@@ -197,7 +198,7 @@ export const CATEGORY_SPECS = {
     DIM('가로 × 깊이 × 높이 (mm)'),
     { key: 'shelf_count', label: '선반 개수(단)' },
     { key: 'load', label: '선반당 내하중(kg)' },
-    { key: 'install', label: '설치 방식', options: ['스탠드형', '벽걸이형', '코너형'] },
+    { key: 'install', label: '설치 방식', options: ['스탠드형', '벽걸이형', '코너형'], many: true },
     { key: 'wall_fix', label: '벽 고정 여부', options: ['필요', '선택', '불필요'] },
     ETC,
   ],

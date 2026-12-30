@@ -1,9 +1,9 @@
-import { S, can, byUploaded, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf, shootOnlyProducts, shootProductImages } from './store.js?v=202612301423';
+import { S, can, byUploaded, isDone, categoryList, productColors, product, pname, launchOf, requests, requestType, brandName, loadTable, productImages, ensureUrls, attachmentsOf, shootOnlyProducts, shootProductImages } from './store.js?v=202612301519';
 import { KINDS, PRIORITIES, CATEGORIES, PRODUCT_KINDS, CATEGORY_SPECS, PACKAGE_TYPES, SHOOT_PURPOSES,
-  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612301423';
-import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612301423';
-import { openDetail, openProduct, uploadFiles, storeFile, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612301423';
-import { draftView, draftTitle, draftSub } from './draftview.js?v=202612301423';
+  SHOOT_TYPES, SHOOT_LOCATIONS, CHANNELS, USAGES, usageOf, optionNames, designLegacy } from './constants.js?v=202612301519';
+import { $, $$, esc, openModal, toast, errMsg, readForm, options, checks, statusPill, fmtDate, fmtDateTime, timeAgo, confirmBox, keepUploadable } from './ui.js?v=202612301519';
+import { openDetail, openProduct, uploadFiles, storeFile, productGallery, specSummary, specFields, careEditor, readCare, bindCare } from './detail.js?v=202612301519';
+import { draftView, draftTitle, draftSub } from './draftview.js?v=202612301519';
 
 // ---------------------------------------------------------------- 제품 입력 섹션
 // same: 다중 옵션의 2번째 옵션부터 — '전 옵션 동일'로 지정된 항목 키 집합 (null 이면 선택 없음)
@@ -221,6 +221,11 @@ function manualProductBlock(mp = {}, edit = null) {
   const multi = sp.option_mode === 'multi';
   const inp = (s, o) => {
     const v = o[s.key] || '';
+    if (s.many) {
+      const on = String(v).split(', ').filter((x) => s.options.includes(x));
+      const joined = on.join(', ');
+      return `<select class="input" data-many data-mspec="${s.key}">${options(s.options, joined, { empty: '선택' })}${on.length > 1 ? `<option value="${esc(joined)}" selected hidden>${esc(joined)}</option>` : ''}</select>`;
+    }
     if (s.options) return `<select class="input" data-mspec="${s.key}">${options(s.options, v, { empty: '선택' })}</select>`;
     if (s.type === 'textarea' || s.wide) return `<textarea class="input" rows="2" data-mspec="${s.key}">${esc(v)}</textarea>`;
     return `<input class="input" data-mspec="${s.key}" value="${esc(v)}">`;
